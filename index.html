@@ -52,6 +52,9 @@
   .downrow button.oos, .downrow button.tick { width: 52px; height: 32px; padding: 0; border: 1.5px solid var(--ink); background: var(--bg); color: var(--ink); border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font: inherit; font-size: 1rem; line-height: 1; cursor: pointer; }
   .downrow button.oos.on { background: #c0392b; border-color: #c0392b; color: #fff; }
   .downrow button.tick.on { background: #2e7d32; border-color: #2e7d32; color: #fff; }
+  .statusbtns { margin-left: auto; display: flex; gap: 6px; flex: 0 0 auto; }
+  .statusbtns button { min-width: 58px; height: 36px; padding: 0 8px; border: 1.5px solid var(--ink); background: var(--bg); color: var(--ink); border-radius: 6px; font: inherit; font-size: 1rem; line-height: 1; cursor: pointer; }
+  .statusbtns button.on { background: var(--ink); color: var(--bg); }
   .downrow select { font: inherit; font-size: 1rem; padding: 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
   .stockrow input, .stockrow select { font: inherit; font-size: 1rem; padding: 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
   .need { font-size: .85rem; color: var(--warn); }
@@ -350,11 +353,11 @@
         } else {
           name = it.name; target = it.ok; v = t["stock|" + name];
           need = (!v) ? '' : (v === it.ok ? 'OK' : (it.restock[v] || ''));
-          input = onlyNeeded ? '' : '<select data-stock="' + esc(name) + '" aria-label="' + esc(name) + '">'
-            + ['', ...(it.options || ['Full', 'Half', 'Empty'])].map(function (o) {
-                return '<option value="' + o + '"' + (v === o ? ' selected' : '') + '>' + (o || 'Choose') + '</option>';
+          input = onlyNeeded ? '' : '<div class="statusbtns" role="group" aria-label="' + esc(name) + '">'
+            + (it.options || ['Full', 'Half', 'Empty']).map(function (o) {
+                return '<button data-action="status" data-stock="' + esc(name) + '" data-value="' + esc(o) + '" class="' + (v === o ? 'on' : '') + '" aria-pressed="' + (v === o) + '">' + esc(o) + '</button>';
               }).join('')
-            + '</select>';
+            + '</div>';
           target = 'Target: ' + esc(target);
         }
         if (onlyNeeded && (!need || need === 'OK')) { return; }
@@ -881,6 +884,13 @@
       snapshot();
       if (next < 0) { delete sT["stock|" + sName]; } else { sT["stock|" + sName] = next; }
       work[D] = sT;
+      commit(); render();
+    }
+    else if (action === "status") {
+      var stName = b.getAttribute("data-stock"), stVal = b.getAttribute("data-value"), stT = ticks();
+      snapshot();
+      if (stT["stock|" + stName] === stVal) { delete stT["stock|" + stName]; } else { stT["stock|" + stName] = stVal; }
+      work[D] = stT;
       commit(); render();
     }
     else if (action === "down") {
