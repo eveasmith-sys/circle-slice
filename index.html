@@ -178,13 +178,10 @@
     { title: "Lids (at least 1 of each, 2 salad lids)", items: [["Espresso lid", 1], ["Medium lid", 1], ["Large lid", 1], ["Salad lids", 2]] },
     { title: "Salad boxes (4 of each size)", items: [["Large salad box", 4], ["Small salad box", 4]] },
     { title: "Tissues and spare bags", items: [["Spare bags upstairs", 1], ["Tissues", 12]] },
-    { title: "Drinks fridge (target to confirm)", items: [
-      ["Coca-Cola can", null], ["Diet Coke can", null], ["Fanta Orange can", null], ["Sprite can", null],
-      ["Kombucha can", null], ["Blue can, x2 (name to confirm)", null], ["Red and blue can (name to confirm)", null], ["Red can (name to confirm)", null],
-      ["Fanta Orange bottle", null], ["Coca-Cola glass bottle", null], ["Coke glass bottle", null],
-      ["Highland Spring sparkling (purple label)", null], ["Highland Spring sparkling (green label)", null],
-      ["Victorian Lemonade bottle", null], ["Raspberry Lemonade bottle", null], ["Ginger Beer bottle", null],
-      ["Clear bottle, green label (name to confirm)", null], ["Clear bottle (name to confirm)", null]
+    { title: "Glass bottles to bring upstairs (enter how many)", bringUp: true, items: [
+      ["Sparkling water (glass)", null], ["Still water (glass)", null],
+      ["Glass Coca-Cola", null], ["Glass Diet Coke", null], ["Glass Sprite", null], ["Glass Fanta", null],
+      ["Raspberry lemonade", null], ["Victorian lemonade", null], ["Elderflower", null], ["Ginger beer", null]
     ]}
   ];
 
@@ -293,7 +290,8 @@
       g.items.forEach(function (it) {
         if (Array.isArray(it)) {
           var v = t["stock|" + it[0]];
-          if (it[1] != null && v != null && v < it[1]) { short.push(it[0] + " (short " + (it[1] - v) + ")"); }
+          if (g.bringUp && v > 0) { short.push(it[0] + " (bring up " + v + ")"); }
+          else if (it[1] != null && v != null && v < it[1]) { short.push(it[0] + " (short " + (it[1] - v) + ")"); }
         } else {
           var s = t["stock|" + it.name];
           if (s && s !== it.ok) { short.push(it.name + " (" + s + ")"); }
@@ -311,12 +309,12 @@
         var name, target, v, need, input;
         if (Array.isArray(it)) {
           name = it[0]; target = it[1]; v = t["stock|" + name];
-          need = (v == null) ? '' : (v < target ? 'restock ' + (target - v) : 'OK');
+          need = (v == null) ? '' : (g.bringUp ? (v > 0 ? 'bring up ' + v : '') : (v < target ? 'restock ' + (target - v) : 'OK'));
           input = '<span class="stepper">'
             + '<button data-action="step" data-stock="' + esc(name) + '" data-delta="-1" aria-label="One less">&minus;</button>'
             + '<span class="val">' + (v == null ? '&ndash;' : esc(v)) + '</span>'
             + '<button data-action="step" data-stock="' + esc(name) + '" data-delta="1" aria-label="One more">+</button></span>';
-          target = target == null ? 'Target tbc' : 'Target: ' + esc(target);
+          target = g.bringUp ? 'To bring up' : (target == null ? 'Target tbc' : 'Target: ' + esc(target));
         } else {
           name = it.name; target = it.ok; v = t["stock|" + name];
           need = (!v) ? '' : (v === it.ok ? 'OK' : (it.restock[v] || ''));
