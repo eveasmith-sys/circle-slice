@@ -377,9 +377,9 @@
             + downRow + '</div>';
         }
       });
-      if (onlyNeeded && h.indexOf('class="stockrow"', groupStart.length) === -1) { h = groupStart; }
+      if (onlyNeeded && h.indexOf('class="stockrow', groupStart.length) === -1) { h = groupStart; }
     });
-    if (onlyNeeded && h.indexOf('class="stockrow"') === -1) { h += '<div class="sub">Nothing needed from downstairs right now.</div>'; }
+    if (onlyNeeded && h.indexOf('class="stockrow') === -1) { h += '<div class="sub">Nothing needed from downstairs right now.</div>'; }
     return h;
   }
 
