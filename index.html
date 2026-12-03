@@ -43,6 +43,8 @@
   .stockrow .task { flex: 1 1 100%; font-size: 1.05rem; line-height: 1.3; }
   .stockrow .mins { font-size: .9rem; color: var(--muted); }
   .stockrow .need { margin-left: auto; font-size: .9rem; color: var(--warn); }
+  .downrow { flex: 1 1 100%; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .95rem; color: var(--muted); }
+  .downrow select { font: inherit; font-size: 1rem; padding: 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
   .stockrow input, .stockrow select { font: inherit; font-size: 1rem; padding: 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
   .need { font-size: .85rem; color: var(--warn); }
   select.who { font: inherit; font-size: .85rem; margin-left: 6px; padding: 2px 4px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; }
@@ -309,6 +311,8 @@
     var short = [];
     STOCK.forEach(function (g) {
       g.items.forEach(function (it) {
+        var nm = Array.isArray(it) ? it[0] : it.name;
+        if (t["down|" + nm] === "out") { short.push(nm + " (out of stock downstairs)"); }
         if (Array.isArray(it)) {
           var v = t["stock|" + it[0]];
           if (g.bringUp && v > 0) { short.push(it[0] + " (bring up " + v + ")"); }
@@ -346,10 +350,17 @@
             + '</select>';
           target = 'Target: ' + esc(target);
         }
+        var down = t["down|" + name];
+        var downRow = need ? '<div class="downrow">Downstairs: <select data-down="' + esc(name) + '" aria-label="Downstairs for ' + esc(name) + '">'
+          + '<option value="">Choose</option>'
+          + '<option value="up"' + (down === 'up' ? ' selected' : '') + '>Brought up</option>'
+          + '<option value="out"' + (down === 'out' ? ' selected' : '') + '>Out of stock downstairs</option>'
+          + '</select>' + (down === 'out' ? ' <span class="need">Out of stock</span>' : '') + '</div>' : '';
         h += '<div class="stockrow"><span class="task">' + esc(name) + '</span>'
           + '<span class="mins">' + target + '</span>'
           + input
-          + '<span class="need">' + esc(need) + '</span></div>';
+          + '<span class="need">' + esc(need) + '</span>'
+          + downRow + '</div>';
       });
     });
     return h;
@@ -883,6 +894,7 @@
       commit(); render();
       return;
     }
+    if (el.matches("select[data-down]")) { setWork("down|" + el.getAttribute("data-down"), el.value); return; }
     if (!el.matches("input[data-stock], select[data-stock]")) return;
     var name = el.getAttribute("data-stock");
     var t = ticks();
