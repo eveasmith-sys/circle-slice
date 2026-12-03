@@ -649,10 +649,11 @@
         var c = logs[date].closers;
         return (c && c.length) ? c.join(" and ") : "—";
       });
-      var body = [["Closed by"].concat(closers)];
+      var body = [];
       cols.forEach(function (c) {
         body.push([c.label].concat(dates.map(function (date) { return pdfCell(logs[date], c, date); })));
       });
+      body.push(["Signed off by"].concat(closers));
       doc.setFontSize(13);
       doc.text("Circle & Slice closing checklist, week of " + parseYmd(start).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }), 14, 12);
       doc.autoTable({
@@ -665,7 +666,7 @@
         didParseCell: function (data) {
           if (data.section !== "body" || data.column.index < 1) { return; }
           var v = data.cell.raw;
-          if (data.row.index === 0) { data.cell.styles.fontStyle = "bold"; return; }
+          if (data.row.index === body.length - 1) { data.cell.styles.fontStyle = "bold"; data.cell.styles.fillColor = [233, 240, 244]; return; }
           if (v === "Not completed") {
             data.cell.styles.fillColor = [225, 60, 60];
             data.cell.styles.textColor = [255, 255, 255];
