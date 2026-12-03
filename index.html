@@ -289,7 +289,9 @@
       general: { done: GENERAL.filter(function (g) { return t["gen|" + g]; }).length, total: GENERAL.length },
       stock: stockForLog(t),
       notes: notesFor(t),
-      handover: t.handover || ""
+      handover: t.handover || "",
+      closers: (t.closers || []).filter(Boolean),
+      tasks: taskStatus(t)
     };
     pushLog(D);
     sendToSheet(D);
@@ -529,21 +531,132 @@
     return h;
   }
 
+  // Done or not done for every task, saved with the day.
+  function taskStatus(t) {
+    var out = {};
+    FLAT.forEach(function (i) { out[i.key] = !!t[i.key]; });
+    deepFor(D).forEach(function (d) { out[d.key] = !!t[d.key]; });
+    GENERAL.forEach(function (g) { out["gen|" + g] = !!t["gen|" + g]; });
+    return out;
+  }
+
+  // Short column titles for the PDF, at most three words each.
+  var PDF_SHORT = {
+    "Stock check against target levels": "Stock check",
+    "Refill drinks fridge": "Refill drinks fridge",
+    "Restock teas from cupboard": "Restock teas",
+    "Restock salad box, cupboards, under cakes": "Restock salad box",
+    "Restock and clean cannoli tray": "Clean cannoli tray",
+    "Top up table sugars": "Top up sugars",
+    "Top up table salts": "Top up salts",
+    "Date and box cakes (quiet time, move to a gap)": "Date/box cakes",
+    "Restock in front of coffee machine (two people)": "Restock coffee machine",
+    "Move cake trays from freezer to fridge for any trays missing from the fridge": "Trays to fridge",
+    "Check at least 1 row of cakes is in the fridge for one day of sales; if not, move another tray across": "Check cake row",
+    "Break 1 (30 min, anytime in this window)": "Break 1",
+    "Break 2 (30 min, anytime in this window)": "Break 2",
+    "Sweep behind fridges (quiet time, move to a gap)": "Sweep behind fridges",
+    "Soup handover to chef (soup days only)": "Soup handover",
+    "Pack Too Good To Go bags, keeping two bags ahead of collection": "Pack TGTG bags",
+    "Check spare salad stock, and if soup is on its last day check whether it needs packing for Too Good To Go": "Check spare salad",
+    "Hand Too Good To Go bags to collection": "TGTG collection",
+    "Clean juice machine and blender": "Clean juice machine",
+    "Clean microwave": "Clean microwave",
+    "Coffee machine: cleaning cycle, pot, filter, powder pots, mat, wipe down (keep one side in use until 23:30)": "Coffee machine clean",
+    "Coffee machine: water tray and puck tray to KP (once machine is no longer in use)": "Trays to KP",
+    "All boards and display plates to KP": "Boards to KP",
+    "Cover cannolis": "Cover cannolis",
+    "Switch oven off and start cool-down (wait)": "Switch oven off",
+    "Do report": "Do report",
+    "Put cakes away in fridge boxes": "Cakes to fridge",
+    "Bread, keys and money downstairs": "Bread, keys, money",
+    "Bins out, replace outside bin area for KP": "Bins out",
+    "Clean glass barrier (after all food is cleared)": "Clean glass barrier",
+    "Clean all surfaces after packing away": "Clean surfaces",
+    "Wipe device screens, leave charging": "Wipe device screens",
+    "Final drinks fridge check (1 to 2 drinks left)": "Final fridge check",
+    "Get boards and display plates back from KP": "Boards back up",
+    "Take photos of deep clean": "Deep clean photos",
+    "Oven clean and dry (after cool-down)": "Clean oven",
+    "Send deep cleaning photos": "Send photos",
+    "Leave": "Leave",
+    "Clean sofa and clean bread display shelf": "Sofa, bread shelf",
+    "Clean under till counter, under coffee machine, under coffee grinder, under hot water boiler": "Under counters",
+    "Clean jars and bottles/cans on display, inside tea and coffee cupboard, right-hand side of coffee machine (unscrew filter, soak parts)": "Jars and cupboard",
+    "Clean floor under storage shelves, coffee cups and coffee cupboard, syrup/teapot area, under small oven": "Floor under shelves",
+    "Defrost freezer (hot water and catch the water, takes over an hour)": "Defrost freezer",
+    "Clean inside and outside all 5 fridges, under fruit fridge": "Clean 5 fridges",
+    "Clean all bin areas, inside and outside all bins, left-hand side of coffee machine (unscrew filter, soak parts)": "Clean bin areas",
+    "Clean lights and pictures, dust big menu display boards, clean plant inside toilet": "Lights and pictures",
+    "Clean and tidy sauce and sugar station": "Sauce station",
+    "Clean downstairs cake freezer and fridge": "Cake freezer"
+  };
+
+  function shortLabel(text) {
+    var label = PDF_SHORT[text] || text;
+    return label.split(/\s+/).slice(0, 3).join(" ");
+  }
+
+  // One column per task: checklist items, then deep cleans by weekday, then general cleaning.
+  function pdfColumns() {
+    var cols = [];
+    FLAT.forEach(function (i) { cols.push({ key: i.key, label: shortLabel(i.task), flat: true, text: i.time + " " + i.task }); });
+    Object.keys(DEEP_CLEANS).forEach(function (wd) {
+      DEEP_CLEANS[wd].forEach(function (d, idx) {
+        cols.push({ key: "deep|" + wd + "|" + idx, label: shortLabel(d[1]), wd: Number(wd) });
+      });
+    });
+    GENERAL.forEach(function (g) { cols.push({ key: "gen|" + g, label: shortLabel(g) }); });
+    return cols;
+  }
+
+  // Older logs were saved before per-task results, so they fall back to the list of unticked checklist items.
+  function pdfCell(l, col, date) {
+    if (col.wd != null && parseYmd(date).getDay() !== col.wd) { return "n/a"; }
+    if (l.tasks) { return l.tasks[col.key] ? "Completed" : "Not completed"; }
+    if (col.flat) { return (l.missed || []).indexOf(col.text) === -1 ? "Completed" : "Not completed"; }
+    return "—";
+  }
+
   function downloadPdf(btn) {
     var jsPDF = window.jspdf && window.jspdf.jsPDF;
     if (!jsPDF) { flash(btn, "PDF not loaded, try CSV"); return; }
     var doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-    var rows = tableRows();
-    doc.setFontSize(14);
-    doc.text("Circle & Slice shift logs", 14, 14);
-    doc.autoTable({
-      startY: 20,
-      head: [rows[0]],
-      body: rows.slice(1),
-      styles: { fontSize: 7, cellPadding: 1.5 },
-      headStyles: { fillColor: [47, 72, 88] }
+    var cols = pdfColumns(), perPage = 12, parts = Math.ceil(cols.length / perPage);
+    var rows = dateRange().filter(function (d) { return logs[d]; }).map(function (date) {
+      var l = logs[date];
+      var closedBy = (l.closers && l.closers.length) ? l.closers.join(" and ") : "—";
+      var day = parseYmd(date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+      return [day, closedBy].concat(cols.map(function (c) { return pdfCell(l, c, date); }));
     });
-    doc.save("circle-slice-shift-logs.pdf");
+    for (var p = 0; p < parts; p++) {
+      if (p > 0) { doc.addPage(); }
+      var from = p * perPage, to = from + perPage;
+      var head = [["Date", "Closed by"].concat(cols.slice(from, to).map(function (c) { return c.label; }))];
+      var body = rows.map(function (r) { return r.slice(0, 2).concat(r.slice(2 + from, 2 + to)); });
+      doc.setFontSize(14);
+      doc.text("Circle & Slice closing checklist" + (parts > 1 ? " (part " + (p + 1) + " of " + parts + ")" : ""), 14, 14);
+      doc.autoTable({
+        startY: 20,
+        head: head,
+        body: body,
+        styles: { fontSize: 7, cellPadding: 1.5, halign: "center", valign: "middle" },
+        columnStyles: { 0: { halign: "left", cellWidth: 26 }, 1: { halign: "left", cellWidth: 24 } },
+        headStyles: { fillColor: [47, 72, 88], halign: "center" },
+        didParseCell: function (data) {
+          if (data.section !== "body" || data.column.index < 2) { return; }
+          var v = data.cell.raw;
+          if (v === "Not completed") {
+            data.cell.styles.fillColor = [225, 60, 60];
+            data.cell.styles.textColor = [255, 255, 255];
+            data.cell.styles.fontStyle = "bold";
+          } else if (v === "n/a" || v === "—") {
+            data.cell.styles.textColor = [150, 150, 150];
+          }
+        }
+      });
+    }
+    doc.save("circle-slice-closing-checklist.pdf");
   }
 
   function copyForSheets(btn) {
