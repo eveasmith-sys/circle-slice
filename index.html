@@ -618,34 +618,55 @@
     return "—";
   }
 
+  // Monday of the week that contains this date (yyyy-mm-dd).
+  function weekStart(date) {
+    var d = parseYmd(date);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return ymd(d);
+  }
+
+  // One page per week: tasks down the side, one column per saved day across the top.
   function downloadPdf(btn) {
     var jsPDF = window.jspdf && window.jspdf.jsPDF;
     if (!jsPDF) { flash(btn, "PDF not loaded, try CSV"); return; }
     var doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-    var cols = pdfColumns(), perPage = 12, parts = Math.ceil(cols.length / perPage);
-    var rows = dateRange().filter(function (d) { return logs[d]; }).map(function (date) {
-      var l = logs[date];
-      var closedBy = (l.closers && l.closers.length) ? l.closers.join(" and ") : "—";
-      var day = parseYmd(date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
-      return [day, closedBy].concat(cols.map(function (c) { return pdfCell(l, c, date); }));
+    var cols = pdfColumns();
+    var weeks = {};
+    dateRange().filter(function (d) { return logs[d]; }).forEach(function (date) {
+      var w = weekStart(date);
+      (weeks[w] = weeks[w] || []).push(date);
     });
-    for (var p = 0; p < parts; p++) {
-      if (p > 0) { doc.addPage(); }
-      var from = p * perPage, to = from + perPage;
-      var head = [["Date", "Closed by"].concat(cols.slice(from, to).map(function (c) { return c.label; }))];
-      var body = rows.map(function (r) { return r.slice(0, 2).concat(r.slice(2 + from, 2 + to)); });
-      doc.setFontSize(14);
-      doc.text("Circle & Slice closing checklist" + (parts > 1 ? " (part " + (p + 1) + " of " + parts + ")" : ""), 14, 14);
+    var starts = Object.keys(weeks).sort();
+    if (!starts.length) { flash(btn, "No saved days yet"); return; }
+
+    starts.forEach(function (start, i) {
+      if (i > 0) { doc.addPage(); }
+      var dates = weeks[start];
+      var head = [["Task"].concat(dates.map(function (date) {
+        return parseYmd(date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+      }))];
+      var closers = dates.map(function (date) {
+        var c = logs[date].closers;
+        return (c && c.length) ? c.join(" and ") : "—";
+      });
+      var body = [];
+      cols.forEach(function (c) {
+        body.push([c.label].concat(dates.map(function (date) { return pdfCell(logs[date], c, date); })));
+      });
+      body.push(["Signed off by"].concat(closers));
+      doc.setFontSize(13);
+      doc.text("Circle & Slice closing checklist, week of " + parseYmd(start).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }), 14, 12);
       doc.autoTable({
-        startY: 20,
+        startY: 17,
         head: head,
         body: body,
-        styles: { fontSize: 7, cellPadding: 1.5, halign: "center", valign: "middle" },
-        columnStyles: { 0: { halign: "left", cellWidth: 26 }, 1: { halign: "left", cellWidth: 24 } },
+        styles: { fontSize: 6.5, cellPadding: { top: 0.5, bottom: 0.5, left: 1.5, right: 1.5 }, halign: "center", valign: "middle", minCellHeight: 2.5 },
+        columnStyles: { 0: { halign: "left", cellWidth: 46, fontStyle: "bold" } },
         headStyles: { fillColor: [47, 72, 88], halign: "center" },
         didParseCell: function (data) {
-          if (data.section !== "body" || data.column.index < 2) { return; }
+          if (data.section !== "body" || data.column.index < 1) { return; }
           var v = data.cell.raw;
+          if (data.row.index === body.length - 1) { data.cell.styles.fontStyle = "bold"; data.cell.styles.fillColor = [233, 240, 244]; return; }
           if (v === "Not completed") {
             data.cell.styles.fillColor = [225, 60, 60];
             data.cell.styles.textColor = [255, 255, 255];
@@ -655,7 +676,7 @@
           }
         }
       });
-    }
+    });
     doc.save("circle-slice-closing-checklist.pdf");
   }
 
