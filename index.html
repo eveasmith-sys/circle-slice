@@ -12,7 +12,7 @@
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   html { font-size: 17.5px; }
   body { margin:0; font-family: Georgia, "Times New Roman", serif; color:var(--ink); background:var(--bg); }
-  .note-in { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; font: inherit; font-size: .85rem; padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--ink); }
+  .draft { white-space: pre-wrap; font-size: .95rem; line-height: 1.5; border: 1px solid var(--line); border-radius: 6px; padding: 10px; background: var(--done); }
   textarea.handover { display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: 1rem; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); margin-bottom: 14px; }
   .missed { font-size: .95rem; padding: 6px 0; border-bottom: 1px solid var(--line); }
   .tabs { display: flex; gap: 8px; margin: 6px 0 10px; }
@@ -297,7 +297,6 @@
       },
       general: { done: GENERAL.filter(function (g) { return t["gen|" + g]; }).length, total: GENERAL.length },
       stock: stockForLog(t),
-      notes: notesFor(t),
       handover: t.handover || "",
       closers: (t.closers || []).filter(Boolean),
       tasks: taskStatus(t)
@@ -405,7 +404,7 @@
 
   function rowFor(date) {
     var l = logs[date];
-    var r = { date: date, day: shortDay(date), status: "", blank: false, done: "", mins: "", notCount: "", notList: "", deepDone: "", deepBy: "", genDone: "", restock: "", notes: "", handover: "" };
+    var r = { date: date, day: shortDay(date), status: "", blank: false, done: "", mins: "", notCount: "", notList: "", deepDone: "", deepBy: "", genDone: "", restock: "", handover: "" };
     if (!l) {
       if (date === D) { r.status = "Not saved yet"; } else { r.status = "Blank"; r.blank = true; }
       return r;
@@ -422,16 +421,15 @@
     }
     if (l.general) { r.genDone = l.general.done + " of " + l.general.total; }
     if (l.stock) { r.restock = (l.stock.short || []).join("; "); }
-    if (l.notes) { r.notes = l.notes.join("; "); }
     r.handover = l.handover || "";
     return r;
   }
 
   function tableRows() {
-    var head = ["Date", "Day", "Status", "Tasks done", "Minutes done", "Not ticked (count)", "Not ticked (tasks)", "Deep clean done", "Deep clean by", "General cleaning done", "Restock needed", "Task notes", "Handover notes"];
+    var head = ["Date", "Day", "Status", "Tasks done", "Minutes done", "Not ticked (count)", "Not ticked (tasks)", "Deep clean done", "Deep clean by", "General cleaning done", "Restock needed", "Handover notes"];
     var body = dateRange().map(function (date) {
       var r = rowFor(date);
-      return [r.date, r.day, r.status, r.done, r.mins, r.notCount, r.notList, r.deepDone, r.deepBy, r.genDone, r.restock, r.notes, r.handover];
+      return [r.date, r.day, r.status, r.done, r.mins, r.notCount, r.notList, r.deepDone, r.deepBy, r.genDone, r.restock, r.handover];
     });
     return [head].concat(body);
   }
@@ -490,8 +488,8 @@
     return '<div class="tabs">' + tabBtn('checklist', 'Closing checklist') + tabBtn('stock', 'Stock check') + tabBtn('downstairs', 'Downstairs') + '</div>';
   }
 
-  // Opens the mail app with the end-of-day handover filled in. The send button is pressed in the mail app.
-  function emailHandover() {
+  // The end-of-day handover text. It is rebuilt on every change, so it stays up to date while the shift runs.
+  function handoverText() {
     var t = ticks(), none = [];
     STOCK.forEach(function (g) {
       g.items.forEach(function (it) {
@@ -499,20 +497,24 @@
         else if (t["stock|" + it.name] === "Empty") { none.push(it.name); }
       });
     });
-    var restock = stockForLog(t).short, notes = notesFor(t);
+    var restock = stockForLog(t).short;
+    var closers = (t.closers || []).filter(Boolean);
     var bullets = function (list) { return list.length ? list.map(function (x) { return "- " + x; }).join("\n") : "- none"; };
-    var body = [
+    return [
       "END OF DAY HANDOVER: " + longDate(D),
+      "CLOSED BY: " + (closers.length ? closers.join(" and ") : "not chosen"),
       "",
       "NONE LEFT:", bullets(none),
       "",
       "RESTOCK NEEDED:", bullets(restock),
       "",
-      "HANDOVER NOTES:", (t.handover || "none"),
-      "",
-      "TASK NOTES:", bullets(notes)
+      "HANDOVER NOTES:", (t.handover || "none")
     ].join("\n");
-    window.location.href = "https://wa.me/?text=" + encodeURIComponent(body);
+  }
+
+  // Opens WhatsApp with the handover text. The group is chosen in WhatsApp.
+  function emailHandover() {
+    window.location.href = "https://wa.me/?text=" + encodeURIComponent(handoverText());
   }
 
   function setWork(key, value) {
@@ -521,19 +523,6 @@
     if (value == null || String(value).trim() === "") { delete t[key]; } else { t[key] = value; }
     work[D] = t;
     commit(); render();
-  }
-
-  function noteHtml(key) {
-    var v = ticks()["note|" + key];
-    return '<input class="note-in" type="text" data-note="' + esc(key) + '" value="' + esc(v || "") + '" placeholder="Add note" aria-label="Note">';
-  }
-
-  function notesFor(t) {
-    var out = [];
-    FLAT.forEach(function (i) { if (t["note|" + i.key]) { out.push(i.time + " " + i.task + ": " + t["note|" + i.key]); } });
-    deepFor(D).forEach(function (d) { if (t["note|" + d.key]) { out.push(d.task + ": " + t["note|" + d.key]); } });
-    GENERAL.forEach(function (g) { if (t["note|gen|" + g]) { out.push(g + ": " + t["note|gen|" + g]); } });
-    return out;
   }
 
   function viewLink(date) {
@@ -555,7 +544,6 @@
       + row('Deep clean', l.deep && l.deep.total ? l.deep.done + ' of ' + l.deep.total + (l.deep.by && l.deep.by.length ? ' (' + l.deep.by.join(', ') + ')' : '') : '')
       + row('General cleaning', l.general ? l.general.done + ' of ' + l.general.total : '')
       + row('Restock needed', ((l.stock && l.stock.short) || []).join('; '))
-      + row('Task notes', (l.notes || []).join('; '))
       + row('Handover notes', l.handover || '')
       + '</tbody></table>';
     h += '<h2>Not ticked (' + (l.missed || []).length + ')</h2>';
@@ -764,7 +752,7 @@
         h += '<li data-key="' + esc(key) + '" class="' + (on ? 'done' : '') + '">'
           + '<input type="checkbox" tabindex="-1"' + (on ? ' checked' : '') + '>'
           + '<span class="time">' + esc(it[0]) + '</span>'
-          + '<span class="task">' + esc(it[1]) + (on ? doneBy(t[key]) : '') + noteHtml(key) + '</span>'
+          + '<span class="task">' + esc(it[1]) + (on ? doneBy(t[key]) : '') + '</span>'
           + '<span class="mins">' + (it[2] === "tbc" ? 'tbc' : esc(it[2]) + ' min') + '</span></li>';
       });
       h += '</ul>';
@@ -785,7 +773,7 @@
         h += '<li data-key="' + esc(d.key) + '" data-deep="1" class="' + (on ? 'done' : '') + '">'
           + '<input type="checkbox" tabindex="-1"' + (on ? ' checked' : '') + '>'
           + '<span class="time">' + esc(d.time) + '</span>'
-          + '<span class="task">' + esc(d.task) + who + noteHtml(d.key) + '</span>'
+          + '<span class="task">' + esc(d.task) + who + '</span>'
           + '<span class="mins">' + (d.mins === "tbc" ? 'tbc' : esc(d.mins) + ' min') + '</span></li>';
       });
       h += '</ul>';
@@ -797,13 +785,16 @@
       h += '<li data-key="' + esc(key) + '" class="' + (on ? 'done' : '') + '">'
         + '<input type="checkbox" tabindex="-1"' + (on ? ' checked' : '') + '>'
         + '<span class="time"></span>'
-        + '<span class="task">' + esc(g) + (on ? doneBy(t[key]) : '') + noteHtml("gen|" + g) + '</span>'
+        + '<span class="task">' + esc(g) + (on ? doneBy(t[key]) : '') + '</span>'
         + '<span class="mins"></span></li>';
     });
     h += '</ul>';
     }
 
     h += '<h2>Handover notes</h2><textarea class="handover" data-handover="1" rows="4" placeholder="Anything the next person needs to know">' + esc(t.handover || "") + '</textarea>';
+
+    h += '<h2>Handover draft</h2><div class="draft">' + esc(handoverText()) + '</div>'
+      + '<div class="tiny">This updates as stock is counted, tasks are ticked and notes are written.</div>';
 
     h += '<div class="savebar"><span class="tiny">' + esc(saveState) + '</span>'
       + '<span class="actions"><button data-action="email">WhatsApp handover</button><button data-action="save" class="primary">Save day to logs</button></span></div>';
@@ -888,7 +879,6 @@
   view.addEventListener("change", function (e) {
     var el = e.target;
     if (!el || !el.matches) return;
-    if (el.matches("input.note-in")) { setWork("note|" + el.getAttribute("data-note"), el.value); return; }
     if (el.matches("textarea[data-handover]")) { setWork("handover", el.value); return; }
     if (el.matches("select[data-me]")) { store(K_ME, el.value); render(); return; }
     if (el.matches("select[data-closer]")) {
