@@ -44,7 +44,7 @@
   .stockrow .mins { font-size: .9rem; color: var(--muted); }
   .stockrow .need { margin-left: auto; font-size: .9rem; color: var(--warn); }
   .downrow { flex: 1 1 100%; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .95rem; color: var(--muted); }
-  .downrow button { font-size: 1rem; padding: 10px 18px; min-width: 96px; }
+  .downrow button { font-size: 1.2rem; padding: 10px 0; min-width: 72px; line-height: 1; }
   .downrow button.tick.on { background: var(--accent); border-color: var(--accent); color: var(--bg); }
   .downrow button.oos.on { background: var(--warn); border-color: var(--warn); color: var(--bg); }
   .downrow button.oos { border-color: var(--warn); color: var(--warn); }
@@ -340,7 +340,7 @@
         if (Array.isArray(it)) {
           name = it[0]; target = it[1]; v = t["stock|" + name];
           need = (v == null) ? '' : (g.bringUp ? (v > 0 ? 'bring up ' + v : '') : (v < target ? 'restock ' + (target - v) : 'OK'));
-          input = '<span class="stepper">'
+          input = onlyNeeded ? '' : '<span class="stepper">'
             + '<button data-action="step" data-stock="' + esc(name) + '" data-delta="-1" aria-label="One less">&minus;</button>'
             + '<span class="val">' + (v == null ? '&ndash;' : esc(v)) + '</span>'
             + '<button data-action="step" data-stock="' + esc(name) + '" data-delta="1" aria-label="One more">+</button></span>';
@@ -348,7 +348,7 @@
         } else {
           name = it.name; target = it.ok; v = t["stock|" + name];
           need = (!v) ? '' : (v === it.ok ? 'OK' : (it.restock[v] || ''));
-          input = '<select data-stock="' + esc(name) + '" aria-label="' + esc(name) + '">'
+          input = onlyNeeded ? '' : '<select data-stock="' + esc(name) + '" aria-label="' + esc(name) + '">'
             + ['', 'Full', 'Half', 'Empty'].map(function (o) {
                 return '<option value="' + o + '"' + (v === o ? ' selected' : '') + '>' + (o || 'Choose') + '</option>';
               }).join('')
@@ -358,8 +358,8 @@
         if (onlyNeeded && !need) { return; }
         var down = t["down|" + name];
         var downRow = (onlyNeeded && need) ? '<div class="downrow">'
-          + '<button data-action="down" data-stock="' + esc(name) + '" data-state="up" class="tick' + (down === 'up' ? ' on' : '') + '" aria-pressed="' + (down === 'up') + '">Tick</button>'
-          + '<button data-action="down" data-stock="' + esc(name) + '" data-state="out" class="oos' + (down === 'out' ? ' on' : '') + '" aria-pressed="' + (down === 'out') + '">OOS</button>'
+          + '<button data-action="down" data-stock="' + esc(name) + '" data-state="up" class="tick' + (down === 'up' ? ' on' : '') + '" aria-label="Brought up" aria-pressed="' + (down === 'up') + '">&#10003;</button>'
+          + '<button data-action="down" data-stock="' + esc(name) + '" data-state="out" class="oos' + (down === 'out' ? ' on' : '') + '" aria-label="Out of stock downstairs" aria-pressed="' + (down === 'out') + '">OOS</button>'
           + '</div>' : '';
         h += '<div class="stockrow"><span class="task">' + esc(name) + '</span>'
           + '<span class="mins">' + target + '</span>'
