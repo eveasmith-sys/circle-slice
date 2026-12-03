@@ -142,10 +142,23 @@
   ];
 
   // Stock check, with target levels. Null = target still to confirm.
+  // Status items are checked as Full, Half or Empty. Each entry: { name, ok, restock: { status: action } }
   var STOCK = [
+    { title: "Carrier bags", items: [
+      { name: "Carrier bags", ok: "Full", restock: { Half: "top up", Empty: "bring up bags" } }
+    ]},
+    { title: "Dessert boxes (at least 1 row each)", items: [
+      { name: "Large dessert boxes", ok: "Full", restock: { Half: "bring up 1 row", Empty: "bring up rows" } },
+      { name: "Small dessert boxes", ok: "Full", restock: { Half: "bring up 1 row", Empty: "bring up rows" } }
+    ]},
+    { title: "Pizza trays", items: [
+      { name: "Pizza trays upstairs, below dessert display (1 full stack)", ok: "Full", restock: { Half: "top up stack", Empty: "bring up stack" } },
+      { name: "Pizza trays, counter stack", ok: "Full", restock: { Half: "top up stack", Empty: "bring up stack" } }
+    ]},
     { title: "Cups (at least 2 of each)", items: [["Espresso cup", 2], ["Flat white cup", 2], ["Cappuccino cup", 2], ["Latte cup", 2]] },
     { title: "Lids (at least 1 of each, 2 salad lids)", items: [["Espresso lid", 1], ["Medium lid", 1], ["Large lid", 1], ["Salad lids", 2]] },
     { title: "Salad boxes (4 of each size)", items: [["Large salad box", 4], ["Small salad box", 4]] },
+    { title: "Tissues and spare bags", items: [["Spare bags upstairs", 1], ["Tissues", 12]] },
     { title: "Drinks fridge (target to confirm)", items: [
       ["Coca-Cola can", null], ["Diet Coke can", null], ["Fanta Orange can", null], ["Sprite can", null],
       ["Kombucha can", null], ["Blue can, x2 (name to confirm)", null], ["Red and blue can (name to confirm)", null], ["Red can (name to confirm)", null],
@@ -253,23 +266,42 @@
     var short = [];
     STOCK.forEach(function (g) {
       g.items.forEach(function (it) {
-        var v = t["stock|" + it[0]];
-        if (it[1] != null && v != null && v < it[1]) { short.push(it[0] + " (short " + (it[1] - v) + ")"); }
+        if (Array.isArray(it)) {
+          var v = t["stock|" + it[0]];
+          if (it[1] != null && v != null && v < it[1]) { short.push(it[0] + " (short " + (it[1] - v) + ")"); }
+        } else {
+          var s = t["stock|" + it.name];
+          if (s && s !== it.ok) { short.push(it.name + " (" + s + ")"); }
+        }
       });
     });
     return { short: short };
   }
 
   function stockHtml(t) {
-    var h = '<h2>Stock check (target levels)</h2>';
+    var h = '<h2>Stock check</h2>';
     STOCK.forEach(function (g) {
       h += '<div class="stockgroup">' + esc(g.title) + '</div>';
       g.items.forEach(function (it) {
-        var name = it[0], target = it[1], v = t["stock|" + name];
-        var need = (target == null || v == null) ? '' : (v < target ? 'restock ' + (target - v) : 'OK');
+        var name, target, v, need, input;
+        if (Array.isArray(it)) {
+          name = it[0]; target = it[1]; v = t["stock|" + name];
+          need = (v == null) ? '' : (v < target ? 'restock ' + (target - v) : 'OK');
+          input = '<input type="number" min="0" step="1" inputmode="numeric" data-stock="' + esc(name) + '" value="' + (v == null ? '' : esc(v)) + '" aria-label="In stock: ' + esc(name) + '">';
+          target = esc(target);
+        } else {
+          name = it.name; target = it.ok; v = t["stock|" + name];
+          need = (!v) ? '' : (v === it.ok ? 'OK' : (it.restock[v] || ''));
+          input = '<select data-stock="' + esc(name) + '" aria-label="' + esc(name) + '">'
+            + ['', 'Full', 'Half', 'Empty'].map(function (o) {
+                return '<option value="' + o + '"' + (v === o ? ' selected' : '') + '>' + (o || 'Choose') + '</option>';
+              }).join('')
+            + '</select>';
+          target = esc(target);
+        }
         h += '<div class="stockrow"><span class="task">' + esc(name) + '</span>'
-          + '<span class="mins">' + (target == null ? 'tbc' : esc(target)) + '</span>'
-          + '<input type="number" min="0" step="1" inputmode="numeric" data-stock="' + esc(name) + '" value="' + (v == null ? '' : esc(v)) + '" aria-label="In stock: ' + esc(name) + '">'
+          + '<span class="mins">' + target + '</span>'
+          + input
           + '<span class="need">' + esc(need) + '</span></div>';
       });
     });
@@ -513,11 +545,12 @@
 
   view.addEventListener("change", function (e) {
     var el = e.target;
-    if (!el || !el.matches || !el.matches("input[data-stock]")) return;
+    if (!el || !el.matches || !el.matches("input[data-stock], select[data-stock]")) return;
     var name = el.getAttribute("data-stock");
     var t = ticks();
     snapshot();
     if (el.value === "") { delete t["stock|" + name]; }
+    else if (el.tagName === "SELECT") { t["stock|" + name] = el.value; }
     else { t["stock|" + name] = Math.max(0, parseInt(el.value, 10) || 0); }
     work[D] = t;
     commit(); render();
