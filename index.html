@@ -44,7 +44,8 @@
   .stockrow .mins { font-size: .9rem; color: var(--muted); }
   .stockrow .need { margin-left: auto; font-size: .9rem; color: var(--warn); }
   .stockrow.compact { padding: 12px 8px; align-items: center; }
-  .stockrow.compact .task { flex: 1 1 auto; font-size: 1.1rem; }
+  .stockrow.compact { flex-wrap: nowrap; }
+  .stockrow.compact .task { flex: 1 1 0; min-width: 0; font-size: 1.1rem; }
   .stockrow.compact .need { margin-left: auto; font-size: 1.1rem; }
   .stockrow.compact .downrow { flex: 0 0 auto; margin-left: 12px; }
   .downrow { flex: 0 0 auto; margin-left: auto; display: flex; align-items: center; gap: 10px; }
