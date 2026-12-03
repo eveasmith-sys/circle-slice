@@ -35,7 +35,10 @@
   button:disabled { opacity: .4; cursor: default; }
   button.danger { border-color: var(--warn); color: var(--warn); }
   .stockgroup { font-size: .85rem; color: var(--muted); margin: 12px 0 4px; }
-  .stockrow { display: grid; grid-template-columns: 1fr 52px 70px 90px; gap: 8px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  .stepper { display: flex; align-items: center; gap: 6px; }
+  .stepper button { font-size: 1.3rem; width: 44px; height: 40px; padding: 0; line-height: 1; }
+  .stepper .val { min-width: 32px; text-align: center; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+  .stockrow { display: grid; grid-template-columns: 1fr 44px 150px 80px; gap: 8px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--line); }
   .stockrow input { font: inherit; width: 100%; box-sizing: border-box; padding: 4px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--ink); }
   .need { font-size: .85rem; color: var(--warn); }
   select.who { font: inherit; font-size: .85rem; margin-left: 6px; padding: 2px 4px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; }
@@ -306,7 +309,10 @@
         if (Array.isArray(it)) {
           name = it[0]; target = it[1]; v = t["stock|" + name];
           need = (v == null) ? '' : (v < target ? 'restock ' + (target - v) : 'OK');
-          input = '<input type="number" min="0" step="1" inputmode="numeric" data-stock="' + esc(name) + '" value="' + (v == null ? '' : esc(v)) + '" aria-label="In stock: ' + esc(name) + '">';
+          input = '<span class="stepper">'
+            + '<button data-action="step" data-stock="' + esc(name) + '" data-delta="-1" aria-label="One less">&minus;</button>'
+            + '<span class="val">' + (v == null ? '&ndash;' : esc(v)) + '</span>'
+            + '<button data-action="step" data-stock="' + esc(name) + '" data-delta="1" aria-label="One more">+</button></span>';
           target = esc(target);
         } else {
           name = it.name; target = it.ok; v = t["stock|" + name];
@@ -665,6 +671,14 @@
       clearToday();
     }
     else if (action === "tab") { currentTab = b.getAttribute("data-tab"); render(); }
+    else if (action === "step") {
+      var sName = b.getAttribute("data-stock"), sT = ticks();
+      var next = (sT["stock|" + sName] || 0) + parseInt(b.getAttribute("data-delta"), 10);
+      snapshot();
+      if (next < 0) { delete sT["stock|" + sName]; } else { sT["stock|" + sName] = next; }
+      work[D] = sT;
+      commit(); render();
+    }
     else if (action === "email") { emailHandover(); }
     else if (action === "csv") { downloadCsv(); }
     else if (action === "copy") { copyForSheets(b); }
