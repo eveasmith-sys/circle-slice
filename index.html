@@ -326,9 +326,11 @@
     return { short: short };
   }
 
-  function stockHtml(t) {
-    var h = '<h2>Stock check</h2>';
+  // onlyNeeded: the short list for going downstairs, with only the items that need restocking.
+  function stockHtml(t, onlyNeeded) {
+    var h = '<h2>' + (onlyNeeded ? 'Downstairs: what to get' : 'Stock check') + '</h2>';
     STOCK.forEach(function (g) {
+      var groupStart = h;
       h += '<div class="stockgroup">' + esc(g.title) + '</div>';
       g.items.forEach(function (it) {
         var name, target, v, need, input;
@@ -350,6 +352,7 @@
             + '</select>';
           target = 'Target: ' + esc(target);
         }
+        if (onlyNeeded && !need) { return; }
         var down = t["down|" + name];
         var downRow = need ? '<div class="downrow">Downstairs: <select data-down="' + esc(name) + '" aria-label="Downstairs for ' + esc(name) + '">'
           + '<option value="">Choose</option>'
@@ -362,7 +365,9 @@
           + '<span class="need">' + esc(need) + '</span>'
           + downRow + '</div>';
       });
+      if (onlyNeeded && h.indexOf('class="stockrow"', groupStart.length) === -1) { h = groupStart; }
     });
+    if (onlyNeeded && h.indexOf('class="stockrow"') === -1) { h += '<div class="sub">Nothing needed from downstairs right now.</div>'; }
     return h;
   }
 
@@ -482,7 +487,7 @@
   }
 
   function tabsHtml() {
-    return '<div class="tabs">' + tabBtn('checklist', 'Closing checklist') + tabBtn('stock', 'Stock check') + '</div>';
+    return '<div class="tabs">' + tabBtn('checklist', 'Closing checklist') + tabBtn('stock', 'Stock check') + tabBtn('downstairs', 'Downstairs') + '</div>';
   }
 
   // Opens the mail app with the end-of-day handover filled in. The send button is pressed in the mail app.
@@ -740,7 +745,7 @@
     h += '<div class="notice">Breaks: two 30-minute breaks, anytime between 18:30 and 21:30.</div>';
 
     h += tabsHtml();
-    if (currentTab === 'stock') { h += stockHtml(t); } else {
+    if (currentTab === 'stock') { h += stockHtml(t); } else if (currentTab === 'downstairs') { h += stockHtml(t, true); } else {
     h += closerHtml(t);
     h += meHtml();
     h += '<div class="progress">'
