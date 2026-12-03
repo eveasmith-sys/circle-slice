@@ -52,6 +52,9 @@
   .downrow button.oos, .downrow button.tick { width: 52px; height: 32px; padding: 0; border: 1.5px solid var(--ink); background: var(--bg); color: var(--ink); border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font: inherit; font-size: 1rem; line-height: 1; cursor: pointer; }
   .downrow button.oos.on { background: #c0392b; border-color: #c0392b; color: #fff; }
   .downrow button.tick.on { background: #2e7d32; border-color: #2e7d32; color: #fff; }
+  .statusbtns { margin-left: auto; display: flex; gap: 6px; flex: 0 0 auto; }
+  .statusbtns button { min-width: 58px; height: 36px; padding: 0 8px; border: 1.5px solid var(--ink); background: var(--bg); color: var(--ink); border-radius: 6px; font: inherit; font-size: 1rem; line-height: 1; cursor: pointer; }
+  .statusbtns button.on { background: var(--ink); color: var(--bg); }
   .downrow select { font: inherit; font-size: 1rem; padding: 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
   .stockrow input, .stockrow select { font: inherit; font-size: 1rem; padding: 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
   .need { font-size: .85rem; color: var(--warn); }
@@ -113,7 +116,8 @@
     ]},
     { title: "Any time (before breaks)", items: [
       ["Any time", "Move cake trays from freezer to fridge for any trays missing from the fridge", "tbc"],
-      ["Any time", "Check at least 1 row of cakes is in the fridge for one day of sales; if not, move another tray across", "tbc"]
+      ["Any time", "Check at least 1 row of cakes is in the fridge for one day of sales; if not, move another tray across", "tbc"],
+      ["Any time", "Top up pizza counter stack from spare", "tbc"]
     ]},
     { title: "Any time when quiet", items: [
       ["Any time", "Replenish stocks from downstairs", "10"]
@@ -184,10 +188,7 @@
       { name: "Large dessert boxes", ok: "Full", restock: { Half: "bring up 1 row", Empty: "bring up rows" } },
       { name: "Small dessert boxes", ok: "Full", restock: { Half: "bring up 1 row", Empty: "bring up rows" } }
     ]},
-    { title: "Pizza trays", items: [
-      { name: "Pizza trays upstairs, below dessert display (1 full stack)", ok: "Full", restock: { Half: "top up stack", Empty: "bring up stack" } },
-      { name: "Pizza trays, counter stack", ok: "Full", restock: { Half: "top up stack", Empty: "bring up stack" } }
-    ]},
+    { title: "Pizza trays (spare under oven)", items: [["Spare pizza trays under oven", null]] },
     { title: "Cups (at least 2 of each)", items: [["Espresso cup", 2], ["Flat white cup", 2], ["Cappuccino cup", 2], ["Latte cup", 2]] },
     { title: "Lids (at least 1 of each, 2 salad lids)", items: [["Espresso lid", 1], ["Medium lid", 1], ["Large lid", 1], ["Salad lids", 2]] },
     { title: "Salad boxes", items: [{ name: "Large salad box", ok: "Full", restock: { Half: "bring up 1", Empty: "bring up 1" } }, ["Small salad box", 4]] },
@@ -326,7 +327,7 @@
           else if (it[1] != null && v != null && v < it[1]) { short.push(it[0] + " (short " + (it[1] - v) + ")"); }
         } else {
           var s = t["stock|" + it.name];
-          if (s && s !== it.ok) { short.push(it.name + " (" + s + ")"); }
+          if (s && s !== it.ok && it.restock[s] !== "OK") { short.push(it.name + " (" + s + ")"); }
         }
       });
     });
@@ -352,11 +353,11 @@
         } else {
           name = it.name; target = it.ok; v = t["stock|" + name];
           need = (!v) ? '' : (v === it.ok ? 'OK' : (it.restock[v] || ''));
-          input = onlyNeeded ? '' : '<select data-stock="' + esc(name) + '" aria-label="' + esc(name) + '">'
-            + ['', 'Full', 'Half', 'Empty'].map(function (o) {
-                return '<option value="' + o + '"' + (v === o ? ' selected' : '') + '>' + (o || 'Choose') + '</option>';
+          input = onlyNeeded ? '' : '<div class="statusbtns" role="group" aria-label="' + esc(name) + '">'
+            + (it.options || ['Full', 'Half', 'Empty']).map(function (o) {
+                return '<button data-action="status" data-stock="' + esc(name) + '" data-value="' + esc(o) + '" class="' + (v === o ? 'on' : '') + '" aria-pressed="' + (v === o) + '">' + esc(o) + '</button>';
               }).join('')
-            + '</select>';
+            + '</div>';
           target = 'Target: ' + esc(target);
         }
         if (onlyNeeded && (!need || need === 'OK')) { return; }
@@ -508,7 +509,7 @@
     STOCK.forEach(function (g) {
       g.items.forEach(function (it) {
         if (Array.isArray(it)) { if (t["stock|" + it[0]] === 0) { none.push(it[0]); } }
-        else if (t["stock|" + it.name] === "Empty") { none.push(it.name); }
+        else if (t["stock|" + it.name] === "Empty" || t["stock|" + it.name] === "None") { none.push(it.name); }
       });
     });
     var restock = stockForLog(t).short;
@@ -623,6 +624,7 @@
     "Clean all bin areas, inside and outside all bins, left-hand side of coffee machine (unscrew filter, soak parts)": "Clean bin areas",
     "Clean lights and pictures, dust big menu display boards, clean plant inside toilet": "Lights and pictures",
     "Replenish stocks from downstairs": "Replenish stocks",
+    "Top up pizza counter stack from spare": "Top up pizza counter",
     "Clean and tidy sauce and sugar station": "Sauce station",
     "Clean downstairs cake freezer and fridge": "Cake freezer"
   };
@@ -882,6 +884,13 @@
       snapshot();
       if (next < 0) { delete sT["stock|" + sName]; } else { sT["stock|" + sName] = next; }
       work[D] = sT;
+      commit(); render();
+    }
+    else if (action === "status") {
+      var stName = b.getAttribute("data-stock"), stVal = b.getAttribute("data-value"), stT = ticks();
+      snapshot();
+      if (stT["stock|" + stName] === stVal) { delete stT["stock|" + stName]; } else { stT["stock|" + stName] = stVal; }
+      work[D] = stT;
       commit(); render();
     }
     else if (action === "down") {
