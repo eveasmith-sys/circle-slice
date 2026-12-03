@@ -116,9 +116,18 @@
     ]}
   ];
 
-  // Deep cleans are separate from the nightly closing list.
-  // Add one entry per date, e.g. "2026-12-08": [["Clean all 5 fridges", "tbc"], ["Defrost freezer", "tbc"]]
-  var DEEP_CLEANS = {};
+  // Deep cleans, by weekday (0 = Sunday). Evening shift, during a quiet time.
+  // Each entry: [when, task, minutes]
+  var DEEP_CLEANS = {
+    0: [["After 23:30", "Clean sofa and clean bread display shelf", "20"]],
+    1: [["Quiet", "Clean under till counter, under coffee machine, under coffee grinder, under hot water boiler", "10"]],
+    2: [["Quiet", "Clean jars and bottles/cans on display, inside tea and coffee cupboard, right-hand side of coffee machine (unscrew filter, soak parts)", "10"]],
+    3: [["Quiet", "Clean floor under storage shelves, coffee cups and coffee cupboard, syrup/teapot area, under small oven", "10"]],
+    4: [["Start early", "Defrost freezer (hot water and catch the water, takes over an hour)", "tbc"],
+        ["Quiet", "Clean inside and outside all 5 fridges, under fruit fridge", "20"]],
+    5: [["Quiet", "Clean all bin areas, inside and outside all bins, left-hand side of coffee machine (unscrew filter, soak parts)", "7"]],
+    6: [["Quiet", "Clean lights and pictures, dust big menu display boards, clean plant inside toilet", "5"]]
+  };
 
   var FLAT = [];
   SECTIONS.forEach(function (s) {
@@ -304,17 +313,17 @@
       h += '</ul>';
     });
 
-    var deep = DEEP_CLEANS[D] || [];
+    var deep = DEEP_CLEANS[parseYmd(D).getDay()] || [];
     if (deep.length) {
-      h += '<h2>Deep clean for this date (not a quick task)</h2><ul>';
+      h += '<h2>Deep clean (evening, quiet time)</h2><ul>';
       deep.forEach(function (d, idx) {
-        var key = "deep|" + idx + "|" + d[0];
+        var key = "deep|" + idx + "|" + d[1];
         var on = !!t[key];
         h += '<li data-key="' + esc(key) + '" class="' + (on ? 'done' : '') + '">'
           + '<input type="checkbox" tabindex="-1"' + (on ? ' checked' : '') + '>'
-          + '<span class="time"></span>'
-          + '<span class="task">' + esc(d[0]) + '</span>'
-          + '<span class="mins">' + (d[1] === "tbc" ? 'tbc' : esc(d[1]) + ' min') + '</span></li>';
+          + '<span class="time">' + esc(d[0]) + '</span>'
+          + '<span class="task">' + esc(d[1]) + '</span>'
+          + '<span class="mins">' + (d[2] === "tbc" ? 'tbc' : esc(d[2]) + ' min') + '</span></li>';
       });
       h += '</ul>';
     }
