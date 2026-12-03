@@ -27,6 +27,10 @@
   button { font: inherit; font-size: .85rem; padding: 6px 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 6px; cursor: pointer; }
   button:disabled { opacity: .4; cursor: default; }
   button.danger { border-color: var(--warn); color: var(--warn); }
+  .stockgroup { font-size: .85rem; color: var(--muted); margin: 12px 0 4px; }
+  .stockrow { display: grid; grid-template-columns: 1fr 52px 70px 90px; gap: 8px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  .stockrow input { font: inherit; width: 100%; box-sizing: border-box; padding: 4px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--ink); }
+  .need { font-size: .85rem; color: var(--warn); }
   select.who { font: inherit; font-size: .85rem; margin-left: 6px; padding: 2px 4px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; }
   .by { color: var(--muted); font-size: .85rem; }
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
@@ -137,6 +141,21 @@
     "Clean downstairs cake freezer and fridge"
   ];
 
+  // Stock check, with target levels. Null = target still to confirm.
+  var STOCK = [
+    { title: "Cups (at least 2 of each)", items: [["Espresso cup", 2], ["Flat white cup", 2], ["Cappuccino cup", 2], ["Latte cup", 2]] },
+    { title: "Lids (at least 1 of each, 2 salad lids)", items: [["Espresso lid", 1], ["Medium lid", 1], ["Large lid", 1], ["Salad lids", 2]] },
+    { title: "Salad boxes (4 of each size)", items: [["Large salad box", 4], ["Small salad box", 4]] },
+    { title: "Drinks fridge (target to confirm)", items: [
+      ["Coca-Cola can", null], ["Diet Coke can", null], ["Fanta Orange can", null], ["Sprite can", null],
+      ["Kombucha can", null], ["Blue can, x2 (name to confirm)", null], ["Red and blue can (name to confirm)", null], ["Red can (name to confirm)", null],
+      ["Fanta Orange bottle", null], ["Coca-Cola glass bottle", null], ["Coke glass bottle", null],
+      ["Highland Spring sparkling (purple label)", null], ["Highland Spring sparkling (green label)", null],
+      ["Victorian Lemonade bottle", null], ["Raspberry Lemonade bottle", null], ["Ginger Beer bottle", null],
+      ["Clear bottle, green label (name to confirm)", null], ["Clear bottle (name to confirm)", null]
+    ]}
+  ];
+
   // Names for choosing who did a deep clean.
   var NAMES = ["Jaylalitha", "Tianna", "Ratna", "Ashton", "Tim", "Theadora", "Abdullahi", "Oliver", "Dounia", "Josh", "Melissa", "Eve", "Stephy", "Amy"];
 
@@ -224,9 +243,37 @@
         by: deepDone.map(function (d) { return t[d.key].by; }),
         tasks: deepDone.map(function (d) { return d.task + " (" + t[d.key].by + ")"; })
       },
-      general: { done: GENERAL.filter(function (g) { return t["gen|" + g]; }).length, total: GENERAL.length }
+      general: { done: GENERAL.filter(function (g) { return t["gen|" + g]; }).length, total: GENERAL.length },
+      stock: stockForLog(t)
     };
     commit(); render();
+  }
+
+  function stockForLog(t) {
+    var short = [];
+    STOCK.forEach(function (g) {
+      g.items.forEach(function (it) {
+        var v = t["stock|" + it[0]];
+        if (it[1] != null && v != null && v < it[1]) { short.push(it[0] + " (short " + (it[1] - v) + ")"); }
+      });
+    });
+    return { short: short };
+  }
+
+  function stockHtml(t) {
+    var h = '<h2>Stock check (target levels)</h2>';
+    STOCK.forEach(function (g) {
+      h += '<div class="stockgroup">' + esc(g.title) + '</div>';
+      g.items.forEach(function (it) {
+        var name = it[0], target = it[1], v = t["stock|" + name];
+        var need = (target == null || v == null) ? '' : (v < target ? 'restock ' + (target - v) : 'OK');
+        h += '<div class="stockrow"><span class="task">' + esc(name) + '</span>'
+          + '<span class="mins">' + (target == null ? 'tbc' : esc(target)) + '</span>'
+          + '<input type="number" min="0" step="1" inputmode="numeric" data-stock="' + esc(name) + '" value="' + (v == null ? '' : esc(v)) + '" aria-label="In stock: ' + esc(name) + '">'
+          + '<span class="need">' + esc(need) + '</span></div>';
+      });
+    });
+    return h;
   }
 
   function deepClick(li) {
@@ -263,7 +310,7 @@
 
   function rowFor(date) {
     var l = logs[date];
-    var r = { date: date, day: shortDay(date), status: "", blank: false, done: "", mins: "", notCount: "", notList: "", deepDone: "", deepBy: "", genDone: "" };
+    var r = { date: date, day: shortDay(date), status: "", blank: false, done: "", mins: "", notCount: "", notList: "", deepDone: "", deepBy: "", genDone: "", restock: "" };
     if (!l) {
       if (date === D) { r.status = "Not saved yet"; } else { r.status = "Blank"; r.blank = true; }
       return r;
@@ -279,14 +326,15 @@
       r.deepBy = (l.deep.by || []).join(", ");
     }
     if (l.general) { r.genDone = l.general.done + " of " + l.general.total; }
+    if (l.stock) { r.restock = (l.stock.short || []).join("; "); }
     return r;
   }
 
   function tableRows() {
-    var head = ["Date", "Day", "Status", "Tasks done", "Minutes done", "Not ticked (count)", "Not ticked (tasks)", "Deep clean done", "Deep clean by", "General cleaning done"];
+    var head = ["Date", "Day", "Status", "Tasks done", "Minutes done", "Not ticked (count)", "Not ticked (tasks)", "Deep clean done", "Deep clean by", "General cleaning done", "Restock needed"];
     var body = dateRange().map(function (date) {
       var r = rowFor(date);
-      return [r.date, r.day, r.status, r.done, r.mins, r.notCount, r.notList, r.deepDone, r.deepBy, r.genDone];
+      return [r.date, r.day, r.status, r.done, r.mins, r.notCount, r.notList, r.deepDone, r.deepBy, r.genDone, r.restock];
     });
     return [head].concat(body);
   }
@@ -345,6 +393,8 @@
       + '<button data-action="undo"' + (undoStack.length ? '' : ' disabled') + '>Undo</button>'
       + '<button data-action="clear" class="danger">' + (armed ? 'Tap again to clear' : "Clear today's ticks") + '</button>'
       + '</span></div></div>';
+
+    h += stockHtml(t);
 
     SECTIONS.forEach(function (s) {
       h += '<h2>' + esc(s.title) + '</h2><ul>';
@@ -408,12 +458,12 @@
       + '<button data-action="copy">Copy for Google Sheets</button>'
       + '<button data-action="print">Print or save as PDF</button></div>';
     h += '<div class="tiny no-print" style="margin-top:8px">The CSV opens in Google Sheets with File, Import, Upload. The copy button pastes straight into a sheet. The full list of unticked tasks is in the export.</div>';
-    h += '<table><thead><tr><th>Date</th><th>Day</th><th>Status</th><th>Tasks done</th><th>Minutes done</th><th>Not ticked</th><th>Deep clean</th><th>Deep clean by</th><th>General</th></tr></thead><tbody>';
+    h += '<table><thead><tr><th>Date</th><th>Day</th><th>Status</th><th>Tasks done</th><th>Minutes done</th><th>Not ticked</th><th>Deep clean</th><th>Deep clean by</th><th>General</th><th>Restock needed</th></tr></thead><tbody>';
     rows.forEach(function (r) {
       h += '<tr class="' + (r.blank ? 'blank' : '') + '">'
         + '<td>' + esc(r.date) + '</td><td>' + esc(r.day) + '</td><td>' + esc(r.status) + '</td>'
         + '<td>' + esc(r.done) + '</td><td>' + esc(r.mins) + '</td><td>' + esc(r.notCount) + '</td>'
-        + '<td>' + esc(r.deepDone) + '</td><td>' + esc(r.deepBy) + '</td><td>' + esc(r.genDone) + '</td></tr>';
+        + '<td>' + esc(r.deepDone) + '</td><td>' + esc(r.deepBy) + '</td><td>' + esc(r.genDone) + '</td><td>' + esc(r.restock) + '</td></tr>';
     });
     h += '</tbody></table>';
     return h;
@@ -459,6 +509,18 @@
     else if (action === "csv") { downloadCsv(); }
     else if (action === "copy") { copyForSheets(b); }
     else if (action === "print") { window.print(); }
+  });
+
+  view.addEventListener("change", function (e) {
+    var el = e.target;
+    if (!el || !el.matches || !el.matches("input[data-stock]")) return;
+    var name = el.getAttribute("data-stock");
+    var t = ticks();
+    snapshot();
+    if (el.value === "") { delete t["stock|" + name]; }
+    else { t["stock|" + name] = Math.max(0, parseInt(el.value, 10) || 0); }
+    work[D] = t;
+    commit(); render();
   });
 
   window.addEventListener("hashchange", render);
