@@ -16,6 +16,7 @@
   textarea.handover { display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: 1rem; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); margin-bottom: 14px; }
   .missed { font-size: .95rem; padding: 6px 0; border-bottom: 1px solid var(--line); }
   .tabs { display: flex; gap: 8px; margin: 6px 0 10px; }
+  .closers select { font: inherit; font-size: 1rem; padding: 8px; margin: 4px 8px 12px 0; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
   button.tab { flex: 1; font-size: 1rem; padding: 10px; }
   button.tab.on { background: var(--accent); border-color: var(--accent); color: var(--bg); }
   main { max-width: 760px; margin: 0 auto; padding: 20px 16px 48px; }
@@ -188,6 +189,9 @@
   // Email address for the end-of-day handover. Leave empty to choose the recipient in your mail app.
   var HANDOVER_EMAIL = "";
 
+  // Link to the Google Sheet web app (see setup steps). Leave empty to skip sheet updates.
+  var SHEET_URL = "";
+
   // Names for choosing who did a deep clean.
   var NAMES = ["Jaylalitha", "Tianna", "Ratna", "Ashton", "Tim", "Theadora", "Abdullahi", "Oliver", "Dounia", "Josh", "Melissa", "Eve", "Stephy", "Amy"];
 
@@ -288,6 +292,7 @@
       handover: t.handover || ""
     };
     pushLog(D);
+    sendToSheet(D);
     commit(); render();
   }
 
@@ -426,6 +431,27 @@
     return '<button data-action="tab" data-tab="' + id + '" class="tab' + (currentTab === id ? ' on' : '') + '">' + label + '</button>';
   }
 
+  function closerHtml(t) {
+    var c = t.closers || ["", ""];
+    var selects = [0, 1].map(function (i) {
+      return '<select data-closer="' + (i + 1) + '" aria-label="Closer ' + (i + 1) + '"><option value="">Choose</option>'
+        + NAMES.map(function (n) { return '<option' + (c[i] === n ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('')
+        + '</select>';
+    });
+    return '<div class="closers"><div class="stockgroup">Who is closing (choose 2)</div>' + selects.join(' ') + '</div>';
+  }
+
+  // Sends the day's ticks and closers to the Google Sheet (one column per day).
+  function sendToSheet(day) {
+    if (!SHEET_URL) { return; }
+    var t = work[day] || {};
+    var items = FLAT.map(function (i) { return { task: i.time + " " + i.task, done: !!t[i.key] }; });
+    deepFor(day).forEach(function (d) { items.push({ task: "Deep clean: " + d.task, done: !!t[d.key] }); });
+    GENERAL.forEach(function (g) { items.push({ task: "General: " + g, done: !!t["gen|" + g] }); });
+    var payload = { date: day, closers: (t.closers || []).filter(Boolean), items: items };
+    fetch(SHEET_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(payload) }).catch(function () {});
+  }
+
   function tabsHtml() {
     return '<div class="tabs">' + tabBtn('checklist', 'Closing checklist') + tabBtn('stock', 'Stock check') + '</div>';
   }
@@ -553,6 +579,7 @@
 
     h += tabsHtml();
     if (currentTab === 'stock') { h += stockHtml(t); } else {
+    h += closerHtml(t);
     h += '<div class="progress">'
       + '<div class="bar"><div class="fill" style="width:' + pct + '%"></div></div>'
       + '<div class="count"><span>' + done.length + ' of ' + total + ' done</span>'
@@ -695,6 +722,14 @@
     if (!el || !el.matches) return;
     if (el.matches("input.note-in")) { setWork("note|" + el.getAttribute("data-note"), el.value); return; }
     if (el.matches("textarea[data-handover]")) { setWork("handover", el.value); return; }
+    if (el.matches("select[data-closer]")) {
+      var tc = ticks();
+      snapshot();
+      tc.closers = [document.querySelector('select[data-closer="1"]').value, document.querySelector('select[data-closer="2"]').value];
+      work[D] = tc;
+      commit(); render();
+      return;
+    }
     if (!el.matches("input[data-stock], select[data-stock]")) return;
     var name = el.getAttribute("data-stock");
     var t = ticks();
