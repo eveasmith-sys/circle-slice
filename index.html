@@ -185,8 +185,8 @@
       { name: "Small dessert boxes", ok: "Full", restock: { Half: "bring up 1 row", Empty: "bring up rows" } }
     ]},
     { title: "Pizza trays", items: [
-      { name: "Pizza trays upstairs, below dessert display (1 full stack)", ok: "Full", restock: { Half: "top up stack", Empty: "bring up stack" } },
-      { name: "Pizza trays, counter stack", ok: "Full", restock: { Half: "top up stack", Empty: "bring up stack" } }
+      { name: "Counter stack", ok: "Full", restock: { Half: "top up from spare", Empty: "top up from spare" } },
+      { name: "Spare under oven", ok: "Full stack", options: ["Full stack", "Over a third", "Under a third", "None"], restock: { "Full stack": "OK", "Over a third": "OK", "Under a third": "1x Pizza tray to restock", "None": "1x Pizza tray to restock" } }
     ]},
     { title: "Cups (at least 2 of each)", items: [["Espresso cup", 2], ["Flat white cup", 2], ["Cappuccino cup", 2], ["Latte cup", 2]] },
     { title: "Lids (at least 1 of each, 2 salad lids)", items: [["Espresso lid", 1], ["Medium lid", 1], ["Large lid", 1], ["Salad lids", 2]] },
@@ -326,7 +326,7 @@
           else if (it[1] != null && v != null && v < it[1]) { short.push(it[0] + " (short " + (it[1] - v) + ")"); }
         } else {
           var s = t["stock|" + it.name];
-          if (s && s !== it.ok) { short.push(it.name + " (" + s + ")"); }
+          if (s && s !== it.ok && it.restock[s] !== "OK") { short.push(it.name + " (" + s + ")"); }
         }
       });
     });
@@ -353,7 +353,7 @@
           name = it.name; target = it.ok; v = t["stock|" + name];
           need = (!v) ? '' : (v === it.ok ? 'OK' : (it.restock[v] || ''));
           input = onlyNeeded ? '' : '<select data-stock="' + esc(name) + '" aria-label="' + esc(name) + '">'
-            + ['', 'Full', 'Half', 'Empty'].map(function (o) {
+            + ['', ...(it.options || ['Full', 'Half', 'Empty'])].map(function (o) {
                 return '<option value="' + o + '"' + (v === o ? ' selected' : '') + '>' + (o || 'Choose') + '</option>';
               }).join('')
             + '</select>';
@@ -508,7 +508,7 @@
     STOCK.forEach(function (g) {
       g.items.forEach(function (it) {
         if (Array.isArray(it)) { if (t["stock|" + it[0]] === 0) { none.push(it[0]); } }
-        else if (t["stock|" + it.name] === "Empty") { none.push(it.name); }
+        else if (t["stock|" + it.name] === "Empty" || t["stock|" + it.name] === "None") { none.push(it.name); }
       });
     });
     var restock = stockForLog(t).short;
