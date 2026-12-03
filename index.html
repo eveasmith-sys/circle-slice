@@ -336,6 +336,7 @@
   function stockHtml(t, onlyNeeded) {
     var h = '<h2>' + (onlyNeeded ? 'Downstairs: what to get' : 'Stock check') + '</h2>';
     STOCK.forEach(function (g) {
+      if (onlyNeeded && g.title !== "Pizza trays") { return; }
       var groupStart = h;
       if (!onlyNeeded) { h += '<div class="stockgroup">' + esc(g.title) + '</div>'; }
       g.items.forEach(function (it) {
@@ -366,9 +367,9 @@
           + '</div>' : '';
         if (onlyNeeded) {
           var amount = need.replace(/^restock /, 'x').replace(/^bring up (\d+)$/, 'x$1');
-          h += '<div class="stockrow compact"><span class="task">' + esc(name) + '</span>'
-            + '<span class="need">' + esc(amount) + '</span>'
-            + downRow + '</div>';
+          h += '<div class="stockrow compact">' + downRow
+            + '<span class="task">' + esc(name) + '</span>'
+            + '<span class="need">' + esc(amount) + '</span></div>';
         } else {
           h += '<div class="stockrow"><span class="task">' + esc(name) + '</span>'
             + '<span class="mins">' + target + '</span>'
