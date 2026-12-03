@@ -355,7 +355,7 @@
             + '</select>';
           target = 'Target: ' + esc(target);
         }
-        if (onlyNeeded && !need) { return; }
+        if (onlyNeeded && (!need || need === 'OK')) { return; }
         var down = t["down|" + name];
         var downRow = (onlyNeeded && need) ? '<div class="downrow">'
           + '<button data-action="down" data-stock="' + esc(name) + '" data-state="out" class="oos' + (down === 'out' ? ' on' : '') + '" aria-label="Out of stock downstairs" aria-pressed="' + (down === 'out') + '">OOS</button>'
