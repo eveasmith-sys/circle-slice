@@ -336,7 +336,6 @@
   function stockHtml(t, onlyNeeded) {
     var h = '<h2>' + (onlyNeeded ? 'Downstairs: what to get' : 'Stock check') + '</h2>';
     STOCK.forEach(function (g) {
-      if (onlyNeeded && g.title !== "Pizza trays") { return; }
       var groupStart = h;
       if (!onlyNeeded) { h += '<div class="stockgroup">' + esc(g.title) + '</div>'; }
       g.items.forEach(function (it) {
