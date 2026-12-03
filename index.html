@@ -27,6 +27,8 @@
   button { font: inherit; font-size: .85rem; padding: 6px 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 6px; cursor: pointer; }
   button:disabled { opacity: .4; cursor: default; }
   button.danger { border-color: var(--warn); color: var(--warn); }
+  select.who { font: inherit; font-size: .85rem; margin-left: 6px; padding: 2px 4px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; }
+  .by { color: var(--muted); font-size: .85rem; }
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
   h2 { font-size: 1rem; margin: 22px 0 6px; padding: 6px 10px; background: var(--band); color: var(--accent); }
   ul { list-style: none; padding: 0; margin: 0; }
@@ -74,7 +76,8 @@
       ["17:05", "Restock teas from cupboard", "5"],
       ["17:07", "Restock salad box, cupboards, under cakes", "20"],
       ["17:10", "Restock and clean cannoli tray", "8"],
-      ["17:20", "Top up table sugars and salts", "15"],
+      ["17:00", "Top up table sugars", "tbc"],
+      ["17:05", "Top up table salts", "tbc"],
       ["17:35", "Date and box cakes (quiet time, move to a gap)", "9"],
       ["17:44", "Restock in front of coffee machine (two people)", "2"]
     ]},
@@ -103,7 +106,6 @@
       ["23:31", "Put cakes away in fridge boxes", "5"],
       ["23:34", "Bread, keys and money downstairs", "2"],
       ["23:36", "Bins out, replace outside bin area for KP", "4"],
-      ["23:36", "Quick deep clean (e.g. tea shelves)", "10"],
       ["23:40", "Clean glass barrier (after all food is cleared)", "2"],
       ["23:42", "Clean all surfaces after packing away", "1"],
       ["23:43", "Wipe device screens, leave charging", "1"],
@@ -115,6 +117,28 @@
       ["00:00", "Leave", "0"]
     ]}
   ];
+
+  // Deep cleans, by weekday (0 = Sunday). Evening shift, during a quiet time.
+  // Each entry: [when, task, minutes]
+  var DEEP_CLEANS = {
+    0: [["After 23:30", "Clean sofa and clean bread display shelf", "20"]],
+    1: [["Quiet", "Clean under till counter, under coffee machine, under coffee grinder, under hot water boiler", "10"]],
+    2: [["Quiet", "Clean jars and bottles/cans on display, inside tea and coffee cupboard, right-hand side of coffee machine (unscrew filter, soak parts)", "10"]],
+    3: [["Quiet", "Clean floor under storage shelves, coffee cups and coffee cupboard, syrup/teapot area, under small oven", "10"]],
+    4: [["Start early", "Defrost freezer (hot water and catch the water, takes over an hour)", "tbc"],
+        ["Quiet", "Clean inside and outside all 5 fridges, under fruit fridge", "20"]],
+    5: [["Quiet", "Clean all bin areas, inside and outside all bins, left-hand side of coffee machine (unscrew filter, soak parts)", "7"]],
+    6: [["Quiet", "Clean lights and pictures, dust big menu display boards, clean plant inside toilet", "5"]]
+  };
+
+  // General cleaning, shown at the end of the day when it's not busy.
+  var GENERAL = [
+    "Clean and tidy sauce and sugar station",
+    "Clean downstairs cake freezer and fridge"
+  ];
+
+  // Names for choosing who did a deep clean.
+  var NAMES = ["Jaylalitha", "Tianna", "Ratna", "Ashton", "Tim", "Theadora", "Abdullahi", "Oliver", "Dounia", "Josh", "Melissa", "Eve", "Stephy", "Amy"];
 
   var FLAT = [];
   SECTIONS.forEach(function (s) {
@@ -164,7 +188,7 @@
 
   function ticks() { return work[D] || {}; }
   function doneItems(t) { return FLAT.filter(function (i) { return t[i.key]; }); }
-  function sig(t) { return doneItems(t).map(function (i) { return i.key; }).join(";"); }
+  function sig(t) { return Object.keys(t).filter(function (k) { return t[k]; }).sort().join(";"); }
   function sumMins(list) { return list.reduce(function (a, i) { return a + i.mins; }, 0); }
 
   function toggle(key) {
@@ -175,9 +199,17 @@
     commit(); render();
   }
 
+  function deepFor(date) {
+    var wd = parseYmd(date).getDay();
+    return (DEEP_CLEANS[wd] || []).map(function (d, idx) {
+      return { key: "deep|" + wd + "|" + idx, time: d[0], task: d[1], mins: d[2] };
+    });
+  }
+
   function saveDay() {
     snapshot();
     var t = ticks(), done = doneItems(t);
+    var deep = deepFor(D), deepDone = deep.filter(function (d) { return t[d.key]; });
     logs[D] = {
       savedAt: new Date().toISOString(),
       sig: sig(t),
@@ -185,8 +217,31 @@
       total: FLAT.length,
       minsDone: round1(sumMins(done)),
       minsTotal: round1(sumMins(FLAT)),
-      missed: FLAT.filter(function (i) { return !t[i.key]; }).map(function (i) { return i.time + " " + i.task; })
+      missed: FLAT.filter(function (i) { return !t[i.key]; }).map(function (i) { return i.time + " " + i.task; }),
+      deep: {
+        done: deepDone.length,
+        total: deep.length,
+        by: deepDone.map(function (d) { return t[d.key].by; }),
+        tasks: deepDone.map(function (d) { return d.task + " (" + t[d.key].by + ")"; })
+      },
+      general: { done: GENERAL.filter(function (g) { return t["gen|" + g]; }).length, total: GENERAL.length }
     };
+    commit(); render();
+  }
+
+  function deepClick(li) {
+    var key = li.getAttribute("data-key");
+    var t = ticks();
+    if (t[key]) {
+      snapshot();
+      delete t[key];
+    } else {
+      var sel = li.querySelector("select");
+      if (!sel || !sel.value) { if (sel) { sel.focus(); } return; }
+      snapshot();
+      t[key] = { by: sel.value, at: new Date().toISOString() };
+    }
+    work[D] = t;
     commit(); render();
   }
 
@@ -208,7 +263,7 @@
 
   function rowFor(date) {
     var l = logs[date];
-    var r = { date: date, day: shortDay(date), status: "", blank: false, done: "", mins: "", notCount: "", notList: "" };
+    var r = { date: date, day: shortDay(date), status: "", blank: false, done: "", mins: "", notCount: "", notList: "", deepDone: "", deepBy: "", genDone: "" };
     if (!l) {
       if (date === D) { r.status = "Not saved yet"; } else { r.status = "Blank"; r.blank = true; }
       return r;
@@ -219,14 +274,19 @@
     r.mins = l.minsDone + " of " + l.minsTotal;
     r.notCount = l.missed.length;
     r.notList = l.missed.join("; ");
+    if (l.deep) {
+      r.deepDone = l.deep.total ? l.deep.done + " of " + l.deep.total : "";
+      r.deepBy = (l.deep.by || []).join(", ");
+    }
+    if (l.general) { r.genDone = l.general.done + " of " + l.general.total; }
     return r;
   }
 
   function tableRows() {
-    var head = ["Date", "Day", "Status", "Tasks done", "Minutes done", "Not ticked (count)", "Not ticked (tasks)"];
+    var head = ["Date", "Day", "Status", "Tasks done", "Minutes done", "Not ticked (count)", "Not ticked (tasks)", "Deep clean done", "Deep clean by", "General cleaning done"];
     var body = dateRange().map(function (date) {
       var r = rowFor(date);
-      return [r.date, r.day, r.status, r.done, r.mins, r.notCount, r.notList];
+      return [r.date, r.day, r.status, r.done, r.mins, r.notCount, r.notList, r.deepDone, r.deepBy, r.genDone];
     });
     return [head].concat(body);
   }
@@ -300,6 +360,38 @@
       h += '</ul>';
     });
 
+    var deep = deepFor(D);
+    if (deep.length) {
+      h += '<h2>Deep clean (evening, quiet time)</h2><ul>';
+      deep.forEach(function (d) {
+        var rec = t[d.key], on = !!rec;
+        var who = '';
+        if (on) {
+          who = ' <span class="by">(' + esc(rec.by) + ')</span>';
+        } else {
+          who = '<select class="who" aria-label="Who did this"><option value="">Who?</option>'
+            + NAMES.map(function (n) { return '<option>' + esc(n) + '</option>'; }).join('') + '</select>';
+        }
+        h += '<li data-key="' + esc(d.key) + '" data-deep="1" class="' + (on ? 'done' : '') + '">'
+          + '<input type="checkbox" tabindex="-1"' + (on ? ' checked' : '') + '>'
+          + '<span class="time">' + esc(d.time) + '</span>'
+          + '<span class="task">' + esc(d.task) + who + '</span>'
+          + '<span class="mins">' + (d.mins === "tbc" ? 'tbc' : esc(d.mins) + ' min') + '</span></li>';
+      });
+      h += '</ul>';
+    }
+
+    h += '<h2>General cleaning (if it\'s not busy)</h2><ul>';
+    GENERAL.forEach(function (g) {
+      var key = "gen|" + g, on = !!t[key];
+      h += '<li data-key="' + esc(key) + '" class="' + (on ? 'done' : '') + '">'
+        + '<input type="checkbox" tabindex="-1"' + (on ? ' checked' : '') + '>'
+        + '<span class="time"></span>'
+        + '<span class="task">' + esc(g) + '</span>'
+        + '<span class="mins"></span></li>';
+    });
+    h += '</ul>';
+
     h += '<div class="savebar"><span class="tiny">' + esc(saveState) + '</span>'
       + '<button data-action="save" class="primary">Save day to logs</button></div>';
 
@@ -316,11 +408,12 @@
       + '<button data-action="copy">Copy for Google Sheets</button>'
       + '<button data-action="print">Print or save as PDF</button></div>';
     h += '<div class="tiny no-print" style="margin-top:8px">The CSV opens in Google Sheets with File, Import, Upload. The copy button pastes straight into a sheet. The full list of unticked tasks is in the export.</div>';
-    h += '<table><thead><tr><th>Date</th><th>Day</th><th>Status</th><th>Tasks done</th><th>Minutes done</th><th>Not ticked</th></tr></thead><tbody>';
+    h += '<table><thead><tr><th>Date</th><th>Day</th><th>Status</th><th>Tasks done</th><th>Minutes done</th><th>Not ticked</th><th>Deep clean</th><th>Deep clean by</th><th>General</th></tr></thead><tbody>';
     rows.forEach(function (r) {
       h += '<tr class="' + (r.blank ? 'blank' : '') + '">'
         + '<td>' + esc(r.date) + '</td><td>' + esc(r.day) + '</td><td>' + esc(r.status) + '</td>'
-        + '<td>' + esc(r.done) + '</td><td>' + esc(r.mins) + '</td><td>' + esc(r.notCount) + '</td></tr>';
+        + '<td>' + esc(r.done) + '</td><td>' + esc(r.mins) + '</td><td>' + esc(r.notCount) + '</td>'
+        + '<td>' + esc(r.deepDone) + '</td><td>' + esc(r.deepBy) + '</td><td>' + esc(r.genDone) + '</td></tr>';
     });
     h += '</tbody></table>';
     return h;
@@ -338,8 +431,12 @@
   }
 
   view.addEventListener("click", function (e) {
+    if (e.target.closest && e.target.closest("select")) return;
     var li = e.target.closest ? e.target.closest("li[data-key]") : null;
-    if (li) { toggle(li.getAttribute("data-key")); return; }
+    if (li) {
+      if (li.hasAttribute("data-deep")) { deepClick(li); } else { toggle(li.getAttribute("data-key")); }
+      return;
+    }
 
     var b = e.target.closest ? e.target.closest("[data-action]") : null;
     if (!b || b.disabled) return;
