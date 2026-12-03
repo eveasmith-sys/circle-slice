@@ -113,7 +113,8 @@
     ]},
     { title: "Any time (before breaks)", items: [
       ["Any time", "Move cake trays from freezer to fridge for any trays missing from the fridge", "tbc"],
-      ["Any time", "Check at least 1 row of cakes is in the fridge for one day of sales; if not, move another tray across", "tbc"]
+      ["Any time", "Check at least 1 row of cakes is in the fridge for one day of sales; if not, move another tray across", "tbc"],
+      ["Any time", "Top up pizza counter stack from spare", "tbc"]
     ]},
     { title: "Any time when quiet", items: [
       ["Any time", "Replenish stocks from downstairs", "10"]
@@ -184,10 +185,7 @@
       { name: "Large dessert boxes", ok: "Full", restock: { Half: "bring up 1 row", Empty: "bring up rows" } },
       { name: "Small dessert boxes", ok: "Full", restock: { Half: "bring up 1 row", Empty: "bring up rows" } }
     ]},
-    { title: "Pizza trays", items: [
-      { name: "Counter stack", ok: "Full", restock: { Half: "top up from spare", Empty: "top up from spare" } },
-      { name: "Spare under oven", ok: "Full stack", options: ["Full stack", "Over a third", "Under a third", "None"], restock: { "Full stack": "OK", "Over a third": "OK", "Under a third": "1x Pizza tray to restock", "None": "1x Pizza tray to restock" } }
-    ]},
+    { title: "Pizza trays (spare under oven)", items: [["Spare pizza trays under oven", null]] },
     { title: "Cups (at least 2 of each)", items: [["Espresso cup", 2], ["Flat white cup", 2], ["Cappuccino cup", 2], ["Latte cup", 2]] },
     { title: "Lids (at least 1 of each, 2 salad lids)", items: [["Espresso lid", 1], ["Medium lid", 1], ["Large lid", 1], ["Salad lids", 2]] },
     { title: "Salad boxes", items: [{ name: "Large salad box", ok: "Full", restock: { Half: "bring up 1", Empty: "bring up 1" } }, ["Small salad box", 4]] },
@@ -623,6 +621,7 @@
     "Clean all bin areas, inside and outside all bins, left-hand side of coffee machine (unscrew filter, soak parts)": "Clean bin areas",
     "Clean lights and pictures, dust big menu display boards, clean plant inside toilet": "Lights and pictures",
     "Replenish stocks from downstairs": "Replenish stocks",
+    "Top up pizza counter stack from spare": "Top up pizza counter",
     "Clean and tidy sauce and sugar station": "Sauce station",
     "Clean downstairs cake freezer and fridge": "Cake freezer"
   };
