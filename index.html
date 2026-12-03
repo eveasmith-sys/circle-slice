@@ -15,6 +15,9 @@
   .note-in { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; font: inherit; font-size: .85rem; padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--ink); }
   textarea.handover { display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: 1rem; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); margin-bottom: 14px; }
   .missed { font-size: .95rem; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .tabs { display: flex; gap: 8px; margin: 6px 0 10px; }
+  button.tab { flex: 1; font-size: 1rem; padding: 10px; }
+  button.tab.on { background: var(--accent); border-color: var(--accent); color: var(--bg); }
   main { max-width: 760px; margin: 0 auto; padding: 20px 16px 48px; }
   h1 { font-size: 1.4rem; margin: 0 0 4px; }
   nav { margin: 6px 0 14px; font-size: .95rem; }
@@ -32,7 +35,10 @@
   button:disabled { opacity: .4; cursor: default; }
   button.danger { border-color: var(--warn); color: var(--warn); }
   .stockgroup { font-size: .85rem; color: var(--muted); margin: 12px 0 4px; }
-  .stockrow { display: grid; grid-template-columns: 1fr 52px 70px 90px; gap: 8px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  .stepper { display: flex; align-items: center; gap: 6px; }
+  .stepper button { font-size: 1.3rem; width: 44px; height: 40px; padding: 0; line-height: 1; }
+  .stepper .val { min-width: 32px; text-align: center; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+  .stockrow { display: grid; grid-template-columns: 1fr 44px 150px 80px; gap: 8px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--line); }
   .stockrow input { font: inherit; width: 100%; box-sizing: border-box; padding: 4px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--ink); }
   .need { font-size: .85rem; color: var(--warn); }
   select.who { font: inherit; font-size: .85rem; margin-left: 6px; padding: 2px 4px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; }
@@ -179,6 +185,9 @@
     ]}
   ];
 
+  // Email address for the end-of-day handover. Leave empty to choose the recipient in your mail app.
+  var HANDOVER_EMAIL = "";
+
   // Names for choosing who did a deep clean.
   var NAMES = ["Jaylalitha", "Tianna", "Ratna", "Ashton", "Tim", "Theadora", "Abdullahi", "Oliver", "Dounia", "Josh", "Melissa", "Eve", "Stephy", "Amy"];
 
@@ -215,6 +224,7 @@
   var undoStack = load(K_UNDO, []);
   var D = shiftDate();
   var armed = false, armTimer = null;
+  var currentTab = "checklist";
 
   function commit() { store(K_WORK, work); store(K_LOGS, logs); store(K_UNDO, undoStack); }
   function snapshot() {
@@ -299,7 +309,10 @@
         if (Array.isArray(it)) {
           name = it[0]; target = it[1]; v = t["stock|" + name];
           need = (v == null) ? '' : (v < target ? 'restock ' + (target - v) : 'OK');
-          input = '<input type="number" min="0" step="1" inputmode="numeric" data-stock="' + esc(name) + '" value="' + (v == null ? '' : esc(v)) + '" aria-label="In stock: ' + esc(name) + '">';
+          input = '<span class="stepper">'
+            + '<button data-action="step" data-stock="' + esc(name) + '" data-delta="-1" aria-label="One less">&minus;</button>'
+            + '<span class="val">' + (v == null ? '&ndash;' : esc(v)) + '</span>'
+            + '<button data-action="step" data-stock="' + esc(name) + '" data-delta="1" aria-label="One more">+</button></span>';
           target = esc(target);
         } else {
           name = it.name; target = it.ok; v = t["stock|" + name];
@@ -401,6 +414,42 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
 
+  function tabBtn(id, label) {
+    return '<button data-action="tab" data-tab="' + id + '" class="tab' + (currentTab === id ? ' on' : '') + '">' + label + '</button>';
+  }
+
+  function tabsHtml() {
+    return '<div class="tabs">' + tabBtn('checklist', 'Closing checklist') + tabBtn('stock', 'Stock check') + '</div>';
+  }
+
+  // Opens the mail app with the end-of-day handover filled in. The send button is pressed in the mail app.
+  function emailHandover() {
+    var t = ticks(), none = [];
+    STOCK.forEach(function (g) {
+      g.items.forEach(function (it) {
+        if (Array.isArray(it)) { if (t["stock|" + it[0]] === 0) { none.push(it[0]); } }
+        else if (t["stock|" + it.name] === "Empty") { none.push(it.name); }
+      });
+    });
+    var restock = stockForLog(t).short, notes = notesFor(t);
+    var bullets = function (list) { return list.length ? list.map(function (x) { return "- " + x; }).join("\n") : "- none"; };
+    var body = [
+      "END OF DAY HANDOVER: " + longDate(D),
+      "",
+      "NONE LEFT:", bullets(none),
+      "",
+      "RESTOCK NEEDED:", bullets(restock),
+      "",
+      "HANDOVER NOTES:", (t.handover || "none"),
+      "",
+      "TASK NOTES:", bullets(notes)
+    ].join("\n");
+    var url = "mailto:" + encodeURIComponent(HANDOVER_EMAIL)
+      + "?subject=" + encodeURIComponent("Circle & Slice handover " + longDate(D))
+      + "&body=" + encodeURIComponent(body);
+    window.location.href = url;
+  }
+
   function setWork(key, value) {
     var t = ticks();
     snapshot();
@@ -497,6 +546,8 @@
     h += '<div class="sub">24-hour times. Times are based on estimates so far, so check them against a real shift. Tap a task to tick it.</div>';
     h += '<div class="notice">Breaks: two 30-minute breaks, anytime between 18:30 and 21:30.</div>';
 
+    h += tabsHtml();
+    if (currentTab === 'stock') { h += stockHtml(t); } else {
     h += '<div class="progress">'
       + '<div class="bar"><div class="fill" style="width:' + pct + '%"></div></div>'
       + '<div class="count"><span>' + done.length + ' of ' + total + ' done</span>'
@@ -504,8 +555,6 @@
       + '<button data-action="undo"' + (undoStack.length ? '' : ' disabled') + '>Undo</button>'
       + '<button data-action="clear" class="danger">' + (armed ? 'Tap again to clear' : "Clear today's ticks") + '</button>'
       + '</span></div></div>';
-
-    h += stockHtml(t);
 
     SECTIONS.forEach(function (s) {
       h += '<h2>' + esc(s.title) + '</h2><ul>';
@@ -552,11 +601,12 @@
         + '<span class="mins"></span></li>';
     });
     h += '</ul>';
+    }
 
     h += '<h2>Handover notes</h2><textarea class="handover" data-handover="1" rows="4" placeholder="Anything the next person needs to know">' + esc(t.handover || "") + '</textarea>';
 
     h += '<div class="savebar"><span class="tiny">' + esc(saveState) + '</span>'
-      + '<button data-action="save" class="primary">Save day to logs</button></div>';
+      + '<span class="actions"><button data-action="email">Email handover</button><button data-action="save" class="primary">Save day to logs</button></span></div>';
 
     h += '<div class="note">Saved days go into the Logs page. Saved logs and ticks are kept in this browser only, so they won\'t show on another device. Export the logs regularly.<br><br>'
       + 'Open issues: (1) Too Good To Go packing from 22:40, keeping two bags ahead, so the display stays full (to confirm with Josh). (2) The oven goes off at 23:30 and needs 30 minutes to cool, so the 23:50 clean may need the switch-off earlier. (3) Quiet-time jobs (cake dating, sweeping) depend on gaps in service. (4) Soup handover is for soup days only.</div>';
@@ -620,6 +670,16 @@
       armed = false;
       clearToday();
     }
+    else if (action === "tab") { currentTab = b.getAttribute("data-tab"); render(); }
+    else if (action === "step") {
+      var sName = b.getAttribute("data-stock"), sT = ticks();
+      var next = (sT["stock|" + sName] || 0) + parseInt(b.getAttribute("data-delta"), 10);
+      snapshot();
+      if (next < 0) { delete sT["stock|" + sName]; } else { sT["stock|" + sName] = next; }
+      work[D] = sT;
+      commit(); render();
+    }
+    else if (action === "email") { emailHandover(); }
     else if (action === "csv") { downloadCsv(); }
     else if (action === "copy") { copyForSheets(b); }
     else if (action === "pdf") { downloadPdf(b); }
