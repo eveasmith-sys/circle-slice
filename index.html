@@ -46,7 +46,7 @@
   .stockrow.compact { padding: 12px 8px; align-items: center; }
   .stockrow.compact .task { flex: 1 1 auto; font-size: 1.1rem; }
   .stockrow.compact .need { margin-left: auto; font-size: 1.1rem; }
-  .stockrow.compact .downrow { flex: 0 0 auto; margin-left: 0; }
+  .stockrow.compact .downrow { flex: 0 0 auto; margin-left: 12px; }
   .downrow { flex: 0 0 auto; margin-left: auto; display: flex; align-items: center; gap: 10px; }
   .downrow button.oos, .downrow button.tick { width: 68px; height: 44px; padding: 0; border: 2px solid var(--ink); background: var(--bg); color: var(--ink); border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font: inherit; font-size: 1rem; line-height: 1; cursor: pointer; }
   .downrow button.oos.on { background: #c0392b; border-color: #c0392b; color: #fff; }
@@ -366,9 +366,9 @@
           + '</div>' : '';
         if (onlyNeeded) {
           var amount = need.replace(/^restock /, 'x').replace(/^bring up (\d+)$/, 'x$1');
-          h += '<div class="stockrow compact">' + downRow
-            + '<span class="task">' + esc(name) + '</span>'
-            + '<span class="need">' + esc(amount) + '</span></div>';
+          h += '<div class="stockrow compact"><span class="task">' + esc(name) + '</span>'
+            + '<span class="need">' + esc(amount) + '</span>'
+            + downRow + '</div>';
         } else {
           h += '<div class="stockrow"><span class="task">' + esc(name) + '</span>'
             + '<span class="mins">' + target + '</span>'
