@@ -74,7 +74,8 @@
       ["17:05", "Restock teas from cupboard", "5"],
       ["17:07", "Restock salad box, cupboards, under cakes", "20"],
       ["17:10", "Restock and clean cannoli tray", "8"],
-      ["17:20", "Top up table sugars and salts", "15"],
+      ["17:00", "Top up table sugars", "tbc"],
+      ["17:05", "Top up table salts", "tbc"],
       ["17:35", "Date and box cakes (quiet time, move to a gap)", "9"],
       ["17:44", "Restock in front of coffee machine (two people)", "2"]
     ]},
@@ -103,7 +104,6 @@
       ["23:31", "Put cakes away in fridge boxes", "5"],
       ["23:34", "Bread, keys and money downstairs", "2"],
       ["23:36", "Bins out, replace outside bin area for KP", "4"],
-      ["23:36", "Quick deep clean (e.g. tea shelves)", "10"],
       ["23:40", "Clean glass barrier (after all food is cleared)", "2"],
       ["23:42", "Clean all surfaces after packing away", "1"],
       ["23:43", "Wipe device screens, leave charging", "1"],
@@ -115,6 +115,10 @@
       ["00:00", "Leave", "0"]
     ]}
   ];
+
+  // Deep cleans are separate from the nightly closing list.
+  // Add one entry per date, e.g. "2026-12-08": [["Clean all 5 fridges", "tbc"], ["Defrost freezer", "tbc"]]
+  var DEEP_CLEANS = {};
 
   var FLAT = [];
   SECTIONS.forEach(function (s) {
@@ -299,6 +303,21 @@
       });
       h += '</ul>';
     });
+
+    var deep = DEEP_CLEANS[D] || [];
+    if (deep.length) {
+      h += '<h2>Deep clean for this date (not a quick task)</h2><ul>';
+      deep.forEach(function (d, idx) {
+        var key = "deep|" + idx + "|" + d[0];
+        var on = !!t[key];
+        h += '<li data-key="' + esc(key) + '" class="' + (on ? 'done' : '') + '">'
+          + '<input type="checkbox" tabindex="-1"' + (on ? ' checked' : '') + '>'
+          + '<span class="time"></span>'
+          + '<span class="task">' + esc(d[0]) + '</span>'
+          + '<span class="mins">' + (d[1] === "tbc" ? 'tbc' : esc(d[1]) + ' min') + '</span></li>';
+      });
+      h += '</ul>';
+    }
 
     h += '<div class="savebar"><span class="tiny">' + esc(saveState) + '</span>'
       + '<button data-action="save" class="primary">Save day to logs</button></div>';
