@@ -36,9 +36,8 @@
   button:disabled { opacity: .4; cursor: default; }
   button.danger { border-color: var(--warn); color: var(--warn); }
   .stockgroup { font-size: .85rem; color: var(--muted); margin: 12px 0 4px; }
-  .stepper { display: flex; align-items: center; gap: 8px; }
-  .stepper button { font-size: 1.3rem; width: 46px; height: 42px; padding: 0; line-height: 1; }
-  .stepper .val { min-width: 34px; text-align: center; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+  .statusbtns .step { width: 46px; min-width: 46px; font-size: 1.3rem; }
+  .statusbtns .val { min-width: 34px; align-self: center; text-align: center; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
   .stockrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 8px; border-bottom: 1px solid var(--line); }
   .stockrow .task { flex: 1 1 100%; font-size: 1.05rem; line-height: 1.3; }
   .stockrow .mins { font-size: .9rem; color: var(--muted); }
@@ -189,7 +188,7 @@
       { name: "Small dessert boxes", ok: "Full", restock: { Half: "bring up 1 row", Empty: "bring up rows" } }
     ]},
     { title: "Pizza trays (spare under oven)", items: [["Spare pizza trays under oven", null]] },
-    { title: "Cups (at least 2 of each)", items: [["Espresso cup", 2], ["Flat white cup", 2], ["Cappuccino cup", 2], ["Latte cup", 2]] },
+    { title: "Cups (2 stacks of each)", unit: "stacks", items: [["Espresso cup", 2], ["Flat white cup", 2], ["Cappuccino cup", 2], ["Latte cup", 2]] },
     { title: "Lids (at least 1 of each, 2 salad lids)", items: [["Espresso lid", 1], ["Medium lid", 1], ["Large lid", 1], ["Salad lids", 2]] },
     { title: "Salad boxes", items: [{ name: "Large salad box", ok: "Full", restock: { Half: "bring up 1", Empty: "bring up 1" } }, ["Small salad box", 4]] },
     { title: "Tissues and spare bags", items: [["Spare bags upstairs", 1], ["Tissues", 12]] },
@@ -315,6 +314,8 @@
     commit(); render();
   }
 
+  function unitText(g, n) { return g.unit ? (n === 1 ? ' stack' : ' stacks') : ''; }
+
   function stockForLog(t) {
     var short = [];
     STOCK.forEach(function (g) {
@@ -324,7 +325,7 @@
         if (Array.isArray(it)) {
           var v = t["stock|" + it[0]];
           if (g.bringUp && v > 0) { short.push(it[0] + " (bring up " + v + ")"); }
-          else if (it[1] != null && v != null && v < it[1]) { short.push(it[0] + " (short " + (it[1] - v) + ")"); }
+          else if (it[1] != null && v != null && v < it[1]) { short.push(it[0] + " (short " + (it[1] - v) + unitText(g, it[1] - v) + ")"); }
         } else {
           var s = t["stock|" + it.name];
           if (s && s !== it.ok && it.restock[s] !== "OK") { short.push(it.name + " (" + s + ")"); }
@@ -339,17 +340,15 @@
     var h = '<h2>' + (onlyNeeded ? 'Downstairs: what to get' : 'Stock check') + '</h2>';
     STOCK.forEach(function (g) {
       var groupStart = h;
-      if (!onlyNeeded) { h += '<div class="stockgroup">' + esc(g.title) + '</div>'; }
       g.items.forEach(function (it) {
         var name, target, v, need, input;
         if (Array.isArray(it)) {
           name = it[0]; target = it[1]; v = t["stock|" + name];
-          need = (v == null) ? '' : (g.bringUp ? (v > 0 ? 'bring up ' + v : '') : (v < target ? 'restock ' + (target - v) : 'OK'));
-          input = onlyNeeded ? '' : '<span class="stepper">'
-            + '<button data-action="step" data-stock="' + esc(name) + '" data-delta="-1" aria-label="One less">&minus;</button>'
+          need = (v == null) ? '' : (g.bringUp ? (v > 0 ? 'bring up ' + v : '') : (v < target ? 'restock ' + (target - v) + unitText(g, target - v) : 'OK'));
+          input = onlyNeeded ? '' : '<div class="statusbtns">'
+            + '<button class="step" data-action="step" data-stock="' + esc(name) + '" data-delta="-1" aria-label="One less">&minus;</button>'
             + '<span class="val">' + (v == null ? '&ndash;' : esc(v)) + '</span>'
-            + '<button data-action="step" data-stock="' + esc(name) + '" data-delta="1" aria-label="One more">+</button></span>';
-          target = g.bringUp ? 'To bring up' : (target == null ? 'Target tbc' : 'Target: ' + esc(target));
+            + '<button class="step" data-action="step" data-stock="' + esc(name) + '" data-delta="1" aria-label="One more">+</button></div>';
         } else {
           name = it.name; target = it.ok; v = t["stock|" + name];
           need = (!v) ? '' : (v === it.ok ? 'OK' : (it.restock[v] || ''));
@@ -358,9 +357,9 @@
                 return '<button data-action="status" data-stock="' + esc(name) + '" data-value="' + esc(o) + '" class="' + (v === o ? 'on' : '') + '" aria-pressed="' + (v === o) + '">' + esc(o) + '</button>';
               }).join('')
             + '</div>';
-          target = 'Target: ' + esc(target);
         }
         if (onlyNeeded && (!need || need === 'OK')) { return; }
+        var label = g.unit ? name + ' (stacks)' : name;
         var down = t["down|" + name];
         var downRow = (onlyNeeded && need) ? '<div class="downrow">'
           + '<button data-action="down" data-stock="' + esc(name) + '" data-state="out" class="oos' + (down === 'out' ? ' on' : '') + '" aria-label="Out of stock downstairs" aria-pressed="' + (down === 'out') + '">OOS</button>'
@@ -368,12 +367,11 @@
           + '</div>' : '';
         if (onlyNeeded) {
           var amount = need.replace(/^restock /, 'x').replace(/^bring up (\d+)$/, 'x$1');
-          h += '<div class="stockrow compact"><span class="task">' + esc(name) + '</span>'
+          h += '<div class="stockrow compact"><span class="task">' + esc(label) + '</span>'
             + '<span class="need">' + esc(amount) + '</span>'
             + downRow + '</div>';
         } else {
-          h += '<div class="stockrow"><span class="task">' + esc(name) + '</span>'
-            + '<span class="mins">' + target + '</span>'
+          h += '<div class="stockrow"><span class="task">' + esc(label) + '</span>'
             + input
             + '<span class="need">' + esc(need) + '</span>'
             + downRow + '</div>';
