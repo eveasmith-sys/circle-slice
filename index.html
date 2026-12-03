@@ -10,7 +10,11 @@
     :root { --ink:#e8edf0; --muted:#9aa6ae; --line:#3a4650; --bg:#15191d; --band:#22303a; --accent:#7fa6b8; --done:#1b2228; --warn:#e08a74; }
   }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  html { font-size: 17.5px; }
   body { margin:0; font-family: Georgia, "Times New Roman", serif; color:var(--ink); background:var(--bg); }
+  .note-in { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; font: inherit; font-size: .85rem; padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--ink); }
+  textarea.handover { display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: 1rem; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); margin-bottom: 14px; }
+  .missed { font-size: .95rem; padding: 6px 0; border-bottom: 1px solid var(--line); }
   main { max-width: 760px; margin: 0 auto; padding: 20px 16px 48px; }
   h1 { font-size: 1.4rem; margin: 0 0 4px; }
   nav { margin: 6px 0 14px; font-size: .95rem; }
@@ -27,6 +31,10 @@
   button { font: inherit; font-size: .85rem; padding: 6px 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 6px; cursor: pointer; }
   button:disabled { opacity: .4; cursor: default; }
   button.danger { border-color: var(--warn); color: var(--warn); }
+  .stockgroup { font-size: .85rem; color: var(--muted); margin: 12px 0 4px; }
+  .stockrow { display: grid; grid-template-columns: 1fr 52px 70px 90px; gap: 8px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  .stockrow input { font: inherit; width: 100%; box-sizing: border-box; padding: 4px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--ink); }
+  .need { font-size: .85rem; color: var(--warn); }
   select.who { font: inherit; font-size: .85rem; margin-left: 6px; padding: 2px 4px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; }
   .by { color: var(--muted); font-size: .85rem; }
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
@@ -65,6 +73,8 @@
   <div id="view"></div>
 </main>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script>
 (function () {
   var K_WORK = "circle-slice-work-v2", K_LOGS = "circle-slice-logs-v2", K_UNDO = "circle-slice-undo-v2";
@@ -80,6 +90,10 @@
       ["17:05", "Top up table salts", "tbc"],
       ["17:35", "Date and box cakes (quiet time, move to a gap)", "9"],
       ["17:44", "Restock in front of coffee machine (two people)", "2"]
+    ]},
+    { title: "Any time (before breaks)", items: [
+      ["Any time", "Move cake trays from freezer to fridge for any trays missing from the fridge", "tbc"],
+      ["Any time", "Check at least 1 row of cakes is in the fridge for one day of sales; if not, move another tray across", "tbc"]
     ]},
     { title: "Middle of shift", items: [
       ["18:30-21:30", "Break 1 (30 min, anytime in this window)", "30"],
@@ -135,6 +149,34 @@
   var GENERAL = [
     "Clean and tidy sauce and sugar station",
     "Clean downstairs cake freezer and fridge"
+  ];
+
+  // Stock check, with target levels. Null = target still to confirm.
+  // Status items are checked as Full, Half or Empty. Each entry: { name, ok, restock: { status: action } }
+  var STOCK = [
+    { title: "Carrier bags", items: [
+      { name: "Carrier bags", ok: "Full", restock: { Half: "top up", Empty: "bring up bags" } }
+    ]},
+    { title: "Dessert boxes (at least 1 row each)", items: [
+      { name: "Large dessert boxes", ok: "Full", restock: { Half: "bring up 1 row", Empty: "bring up rows" } },
+      { name: "Small dessert boxes", ok: "Full", restock: { Half: "bring up 1 row", Empty: "bring up rows" } }
+    ]},
+    { title: "Pizza trays", items: [
+      { name: "Pizza trays upstairs, below dessert display (1 full stack)", ok: "Full", restock: { Half: "top up stack", Empty: "bring up stack" } },
+      { name: "Pizza trays, counter stack", ok: "Full", restock: { Half: "top up stack", Empty: "bring up stack" } }
+    ]},
+    { title: "Cups (at least 2 of each)", items: [["Espresso cup", 2], ["Flat white cup", 2], ["Cappuccino cup", 2], ["Latte cup", 2]] },
+    { title: "Lids (at least 1 of each, 2 salad lids)", items: [["Espresso lid", 1], ["Medium lid", 1], ["Large lid", 1], ["Salad lids", 2]] },
+    { title: "Salad boxes (4 of each size)", items: [["Large salad box", 4], ["Small salad box", 4]] },
+    { title: "Tissues and spare bags", items: [["Spare bags upstairs", 1], ["Tissues", 12]] },
+    { title: "Drinks fridge (target to confirm)", items: [
+      ["Coca-Cola can", null], ["Diet Coke can", null], ["Fanta Orange can", null], ["Sprite can", null],
+      ["Kombucha can", null], ["Blue can, x2 (name to confirm)", null], ["Red and blue can (name to confirm)", null], ["Red can (name to confirm)", null],
+      ["Fanta Orange bottle", null], ["Coca-Cola glass bottle", null], ["Coke glass bottle", null],
+      ["Highland Spring sparkling (purple label)", null], ["Highland Spring sparkling (green label)", null],
+      ["Victorian Lemonade bottle", null], ["Raspberry Lemonade bottle", null], ["Ginger Beer bottle", null],
+      ["Clear bottle, green label (name to confirm)", null], ["Clear bottle (name to confirm)", null]
+    ]}
   ];
 
   // Names for choosing who did a deep clean.
@@ -224,9 +266,58 @@
         by: deepDone.map(function (d) { return t[d.key].by; }),
         tasks: deepDone.map(function (d) { return d.task + " (" + t[d.key].by + ")"; })
       },
-      general: { done: GENERAL.filter(function (g) { return t["gen|" + g]; }).length, total: GENERAL.length }
+      general: { done: GENERAL.filter(function (g) { return t["gen|" + g]; }).length, total: GENERAL.length },
+      stock: stockForLog(t),
+      notes: notesFor(t),
+      handover: t.handover || ""
     };
     commit(); render();
+  }
+
+  function stockForLog(t) {
+    var short = [];
+    STOCK.forEach(function (g) {
+      g.items.forEach(function (it) {
+        if (Array.isArray(it)) {
+          var v = t["stock|" + it[0]];
+          if (it[1] != null && v != null && v < it[1]) { short.push(it[0] + " (short " + (it[1] - v) + ")"); }
+        } else {
+          var s = t["stock|" + it.name];
+          if (s && s !== it.ok) { short.push(it.name + " (" + s + ")"); }
+        }
+      });
+    });
+    return { short: short };
+  }
+
+  function stockHtml(t) {
+    var h = '<h2>Stock check</h2>';
+    STOCK.forEach(function (g) {
+      h += '<div class="stockgroup">' + esc(g.title) + '</div>';
+      g.items.forEach(function (it) {
+        var name, target, v, need, input;
+        if (Array.isArray(it)) {
+          name = it[0]; target = it[1]; v = t["stock|" + name];
+          need = (v == null) ? '' : (v < target ? 'restock ' + (target - v) : 'OK');
+          input = '<input type="number" min="0" step="1" inputmode="numeric" data-stock="' + esc(name) + '" value="' + (v == null ? '' : esc(v)) + '" aria-label="In stock: ' + esc(name) + '">';
+          target = esc(target);
+        } else {
+          name = it.name; target = it.ok; v = t["stock|" + name];
+          need = (!v) ? '' : (v === it.ok ? 'OK' : (it.restock[v] || ''));
+          input = '<select data-stock="' + esc(name) + '" aria-label="' + esc(name) + '">'
+            + ['', 'Full', 'Half', 'Empty'].map(function (o) {
+                return '<option value="' + o + '"' + (v === o ? ' selected' : '') + '>' + (o || 'Choose') + '</option>';
+              }).join('')
+            + '</select>';
+          target = esc(target);
+        }
+        h += '<div class="stockrow"><span class="task">' + esc(name) + '</span>'
+          + '<span class="mins">' + target + '</span>'
+          + input
+          + '<span class="need">' + esc(need) + '</span></div>';
+      });
+    });
+    return h;
   }
 
   function deepClick(li) {
@@ -263,7 +354,7 @@
 
   function rowFor(date) {
     var l = logs[date];
-    var r = { date: date, day: shortDay(date), status: "", blank: false, done: "", mins: "", notCount: "", notList: "", deepDone: "", deepBy: "", genDone: "" };
+    var r = { date: date, day: shortDay(date), status: "", blank: false, done: "", mins: "", notCount: "", notList: "", deepDone: "", deepBy: "", genDone: "", restock: "", notes: "", handover: "" };
     if (!l) {
       if (date === D) { r.status = "Not saved yet"; } else { r.status = "Blank"; r.blank = true; }
       return r;
@@ -279,14 +370,17 @@
       r.deepBy = (l.deep.by || []).join(", ");
     }
     if (l.general) { r.genDone = l.general.done + " of " + l.general.total; }
+    if (l.stock) { r.restock = (l.stock.short || []).join("; "); }
+    if (l.notes) { r.notes = l.notes.join("; "); }
+    r.handover = l.handover || "";
     return r;
   }
 
   function tableRows() {
-    var head = ["Date", "Day", "Status", "Tasks done", "Minutes done", "Not ticked (count)", "Not ticked (tasks)", "Deep clean done", "Deep clean by", "General cleaning done"];
+    var head = ["Date", "Day", "Status", "Tasks done", "Minutes done", "Not ticked (count)", "Not ticked (tasks)", "Deep clean done", "Deep clean by", "General cleaning done", "Restock needed", "Task notes", "Handover notes"];
     var body = dateRange().map(function (date) {
       var r = rowFor(date);
-      return [r.date, r.day, r.status, r.done, r.mins, r.notCount, r.notList, r.deepDone, r.deepBy, r.genDone];
+      return [r.date, r.day, r.status, r.done, r.mins, r.notCount, r.notList, r.deepDone, r.deepBy, r.genDone, r.restock, r.notes, r.handover];
     });
     return [head].concat(body);
   }
@@ -305,6 +399,71 @@
     document.body.appendChild(a);
     a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  function setWork(key, value) {
+    var t = ticks();
+    snapshot();
+    if (value == null || String(value).trim() === "") { delete t[key]; } else { t[key] = value; }
+    work[D] = t;
+    commit(); render();
+  }
+
+  function noteHtml(key) {
+    var v = ticks()["note|" + key];
+    return '<input class="note-in" type="text" data-note="' + esc(key) + '" value="' + esc(v || "") + '" placeholder="Add note" aria-label="Note">';
+  }
+
+  function notesFor(t) {
+    var out = [];
+    FLAT.forEach(function (i) { if (t["note|" + i.key]) { out.push(i.time + " " + i.task + ": " + t["note|" + i.key]); } });
+    deepFor(D).forEach(function (d) { if (t["note|" + d.key]) { out.push(d.task + ": " + t["note|" + d.key]); } });
+    GENERAL.forEach(function (g) { if (t["note|gen|" + g]) { out.push(g + ": " + t["note|gen|" + g]); } });
+    return out;
+  }
+
+  function viewLink(date) {
+    if (logs[date]) { return '<a href="#day/' + date + '">View</a>'; }
+    if (date === D) { return '<a href="#today">Open today</a>'; }
+    return '';
+  }
+
+  function dayHtml(date) {
+    function row(a, b) { return '<tr><th>' + esc(a) + '</th><td>' + esc(b) + '</td></tr>'; }
+    var l = logs[date];
+    var h = '<div class="sub"><a href="#logs">Back to logs</a></div>';
+    h += '<h2>' + esc(longDate(date)) + '</h2>';
+    if (!l) { return h + '<div class="sub">No log was saved for this day.</div>'; }
+    h += '<div class="sub">Saved ' + esc(new Date(l.savedAt).toLocaleString("en-GB")) + '. Logs for past days are locked and can\'t be edited.</div>';
+    h += '<table><tbody>'
+      + row('Tasks done', l.done + ' of ' + l.total)
+      + row('Minutes done', l.minsDone + ' of ' + l.minsTotal)
+      + row('Deep clean', l.deep && l.deep.total ? l.deep.done + ' of ' + l.deep.total + (l.deep.by && l.deep.by.length ? ' (' + l.deep.by.join(', ') + ')' : '') : '')
+      + row('General cleaning', l.general ? l.general.done + ' of ' + l.general.total : '')
+      + row('Restock needed', ((l.stock && l.stock.short) || []).join('; '))
+      + row('Task notes', (l.notes || []).join('; '))
+      + row('Handover notes', l.handover || '')
+      + '</tbody></table>';
+    h += '<h2>Not ticked (' + (l.missed || []).length + ')</h2>';
+    h += (l.missed || []).map(function (m) { return '<div class="missed">' + esc(m) + '</div>'; }).join('');
+    return h;
+  }
+
+  function downloadPdf(btn) {
+    var jsPDF = window.jspdf && window.jspdf.jsPDF;
+    if (!jsPDF) { flash(btn, "PDF not loaded, try CSV"); return; }
+    var doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+    var rows = tableRows();
+    doc.setFontSize(14);
+    doc.text("Circle & Slice shift logs", 14, 14);
+    doc.autoTable({
+      startY: 20,
+      head: [rows[0]],
+      body: rows.slice(1),
+      styles: { fontSize: 7, cellPadding: 1.5 },
+      headStyles: { fillColor: [47, 72, 88] }
+    });
+    doc.save("circle-slice-shift-logs.pdf");
   }
 
   function copyForSheets(btn) {
@@ -346,6 +505,8 @@
       + '<button data-action="clear" class="danger">' + (armed ? 'Tap again to clear' : "Clear today's ticks") + '</button>'
       + '</span></div></div>';
 
+    h += stockHtml(t);
+
     SECTIONS.forEach(function (s) {
       h += '<h2>' + esc(s.title) + '</h2><ul>';
       s.items.forEach(function (it) {
@@ -354,7 +515,7 @@
         h += '<li data-key="' + esc(key) + '" class="' + (on ? 'done' : '') + '">'
           + '<input type="checkbox" tabindex="-1"' + (on ? ' checked' : '') + '>'
           + '<span class="time">' + esc(it[0]) + '</span>'
-          + '<span class="task">' + esc(it[1]) + '</span>'
+          + '<span class="task">' + esc(it[1]) + noteHtml(key) + '</span>'
           + '<span class="mins">' + (it[2] === "tbc" ? 'tbc' : esc(it[2]) + ' min') + '</span></li>';
       });
       h += '</ul>';
@@ -375,7 +536,7 @@
         h += '<li data-key="' + esc(d.key) + '" data-deep="1" class="' + (on ? 'done' : '') + '">'
           + '<input type="checkbox" tabindex="-1"' + (on ? ' checked' : '') + '>'
           + '<span class="time">' + esc(d.time) + '</span>'
-          + '<span class="task">' + esc(d.task) + who + '</span>'
+          + '<span class="task">' + esc(d.task) + who + noteHtml(d.key) + '</span>'
           + '<span class="mins">' + (d.mins === "tbc" ? 'tbc' : esc(d.mins) + ' min') + '</span></li>';
       });
       h += '</ul>';
@@ -387,10 +548,12 @@
       h += '<li data-key="' + esc(key) + '" class="' + (on ? 'done' : '') + '">'
         + '<input type="checkbox" tabindex="-1"' + (on ? ' checked' : '') + '>'
         + '<span class="time"></span>'
-        + '<span class="task">' + esc(g) + '</span>'
+        + '<span class="task">' + esc(g) + noteHtml("gen|" + g) + '</span>'
         + '<span class="mins"></span></li>';
     });
     h += '</ul>';
+
+    h += '<h2>Handover notes</h2><textarea class="handover" data-handover="1" rows="4" placeholder="Anything the next person needs to know">' + esc(t.handover || "") + '</textarea>';
 
     h += '<div class="savebar"><span class="tiny">' + esc(saveState) + '</span>'
       + '<button data-action="save" class="primary">Save day to logs</button></div>';
@@ -406,14 +569,14 @@
     h += '<div class="actions no-print">'
       + '<button data-action="csv" class="primary">Download CSV</button>'
       + '<button data-action="copy">Copy for Google Sheets</button>'
-      + '<button data-action="print">Print or save as PDF</button></div>';
+      + '<button data-action="pdf">Download PDF</button></div>';
     h += '<div class="tiny no-print" style="margin-top:8px">The CSV opens in Google Sheets with File, Import, Upload. The copy button pastes straight into a sheet. The full list of unticked tasks is in the export.</div>';
-    h += '<table><thead><tr><th>Date</th><th>Day</th><th>Status</th><th>Tasks done</th><th>Minutes done</th><th>Not ticked</th><th>Deep clean</th><th>Deep clean by</th><th>General</th></tr></thead><tbody>';
+    h += '<table><thead><tr><th>Date</th><th>Day</th><th>Status</th><th>Tasks done</th><th>Minutes done</th><th>Not ticked</th><th>Deep clean</th><th>Deep clean by</th><th>General</th><th>Restock needed</th><th>View</th></tr></thead><tbody>';
     rows.forEach(function (r) {
       h += '<tr class="' + (r.blank ? 'blank' : '') + '">'
         + '<td>' + esc(r.date) + '</td><td>' + esc(r.day) + '</td><td>' + esc(r.status) + '</td>'
         + '<td>' + esc(r.done) + '</td><td>' + esc(r.mins) + '</td><td>' + esc(r.notCount) + '</td>'
-        + '<td>' + esc(r.deepDone) + '</td><td>' + esc(r.deepBy) + '</td><td>' + esc(r.genDone) + '</td></tr>';
+        + '<td>' + esc(r.deepDone) + '</td><td>' + esc(r.deepBy) + '</td><td>' + esc(r.genDone) + '</td><td>' + esc(r.restock) + '</td><td>' + viewLink(r.date) + '</td></tr>';
     });
     h += '</tbody></table>';
     return h;
@@ -427,11 +590,12 @@
     var onLogs = location.hash === "#logs";
     document.getElementById("navToday").className = onLogs ? "" : "on";
     document.getElementById("navLogs").className = onLogs ? "on" : "";
-    view.innerHTML = onLogs ? logsHtml() : todayHtml();
+    var dayMatch = location.hash.match(/^#day\/(\d{4}-\d{2}-\d{2})$/);
+    view.innerHTML = dayMatch ? dayHtml(dayMatch[1]) : (onLogs ? logsHtml() : todayHtml());
   }
 
   view.addEventListener("click", function (e) {
-    if (e.target.closest && e.target.closest("select")) return;
+    if (e.target.closest && e.target.closest("select, input, textarea")) return;
     var li = e.target.closest ? e.target.closest("li[data-key]") : null;
     if (li) {
       if (li.hasAttribute("data-deep")) { deepClick(li); } else { toggle(li.getAttribute("data-key")); }
@@ -458,7 +622,23 @@
     }
     else if (action === "csv") { downloadCsv(); }
     else if (action === "copy") { copyForSheets(b); }
-    else if (action === "print") { window.print(); }
+    else if (action === "pdf") { downloadPdf(b); }
+  });
+
+  view.addEventListener("change", function (e) {
+    var el = e.target;
+    if (!el || !el.matches) return;
+    if (el.matches("input.note-in")) { setWork("note|" + el.getAttribute("data-note"), el.value); return; }
+    if (el.matches("textarea[data-handover]")) { setWork("handover", el.value); return; }
+    if (!el.matches("input[data-stock], select[data-stock]")) return;
+    var name = el.getAttribute("data-stock");
+    var t = ticks();
+    snapshot();
+    if (el.value === "") { delete t["stock|" + name]; }
+    else if (el.tagName === "SELECT") { t["stock|" + name] = el.value; }
+    else { t["stock|" + name] = Math.max(0, parseInt(el.value, 10) || 0); }
+    work[D] = t;
+    commit(); render();
   });
 
   window.addEventListener("hashchange", render);
