@@ -35,11 +35,14 @@
   button:disabled { opacity: .4; cursor: default; }
   button.danger { border-color: var(--warn); color: var(--warn); }
   .stockgroup { font-size: .85rem; color: var(--muted); margin: 12px 0 4px; }
-  .stepper { display: flex; align-items: center; gap: 6px; }
-  .stepper button { font-size: 1.3rem; width: 44px; height: 40px; padding: 0; line-height: 1; }
-  .stepper .val { min-width: 32px; text-align: center; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
-  .stockrow { display: grid; grid-template-columns: 1fr 44px 150px 80px; gap: 8px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--line); }
-  .stockrow input { font: inherit; width: 100%; box-sizing: border-box; padding: 4px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--ink); }
+  .stepper { display: flex; align-items: center; gap: 8px; }
+  .stepper button { font-size: 1.3rem; width: 46px; height: 42px; padding: 0; line-height: 1; }
+  .stepper .val { min-width: 34px; text-align: center; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+  .stockrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 8px; border-bottom: 1px solid var(--line); }
+  .stockrow .task { flex: 1 1 100%; font-size: 1.05rem; line-height: 1.3; }
+  .stockrow .mins { font-size: .9rem; color: var(--muted); }
+  .stockrow .need { margin-left: auto; font-size: .9rem; color: var(--warn); }
+  .stockrow input, .stockrow select { font: inherit; font-size: 1rem; padding: 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
   .need { font-size: .85rem; color: var(--warn); }
   select.who { font: inherit; font-size: .85rem; margin-left: 6px; padding: 2px 4px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; }
   .by { color: var(--muted); font-size: .85rem; }
@@ -313,7 +316,7 @@
             + '<button data-action="step" data-stock="' + esc(name) + '" data-delta="-1" aria-label="One less">&minus;</button>'
             + '<span class="val">' + (v == null ? '&ndash;' : esc(v)) + '</span>'
             + '<button data-action="step" data-stock="' + esc(name) + '" data-delta="1" aria-label="One more">+</button></span>';
-          target = esc(target);
+          target = target == null ? 'Target tbc' : 'Target: ' + esc(target);
         } else {
           name = it.name; target = it.ok; v = t["stock|" + name];
           need = (!v) ? '' : (v === it.ok ? 'OK' : (it.restock[v] || ''));
@@ -322,7 +325,7 @@
                 return '<option value="' + o + '"' + (v === o ? ' selected' : '') + '>' + (o || 'Choose') + '</option>';
               }).join('')
             + '</select>';
-          target = esc(target);
+          target = 'Target: ' + esc(target);
         }
         h += '<div class="stockrow"><span class="task">' + esc(name) + '</span>'
           + '<span class="mins">' + target + '</span>'
