@@ -87,7 +87,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script>
 (function () {
-  var K_WORK = "circle-slice-work-v2", K_LOGS = "circle-slice-logs-v2", K_UNDO = "circle-slice-undo-v2";
+  var K_WORK = "circle-slice-work-v2", K_LOGS = "circle-slice-logs-v2", K_UNDO = "circle-slice-undo-v2", K_ME = "circle-slice-me-v1";
 
   var SECTIONS = [
     { title: "Start of shift", items: [
@@ -104,6 +104,9 @@
     { title: "Any time (before breaks)", items: [
       ["Any time", "Move cake trays from freezer to fridge for any trays missing from the fridge", "tbc"],
       ["Any time", "Check at least 1 row of cakes is in the fridge for one day of sales; if not, move another tray across", "tbc"]
+    ]},
+    { title: "Any time when quiet", items: [
+      ["Any time", "Replenish stocks from downstairs", "10"]
     ]},
     { title: "Middle of shift", items: [
       ["18:30-21:30", "Break 1 (30 min, anytime in this window)", "30"],
@@ -253,10 +256,14 @@
   function sig(t) { return Object.keys(t).filter(function (k) { return t[k]; }).sort().join(";"); }
   function sumMins(list) { return list.reduce(function (a, i) { return a + i.mins; }, 0); }
 
+  // The name chosen on this phone. Each tick records it, so the list can show who ticked.
+  function myName() { return load(K_ME, "") || ""; }
+  function doneBy(rec) { return (rec && rec.by) ? ' <span class="by">(' + esc(rec.by) + ')</span>' : ''; }
+
   function toggle(key) {
     snapshot();
     var t = work[D] || {};
-    if (t[key]) { delete t[key]; } else { t[key] = true; }
+    if (t[key]) { delete t[key]; } else { t[key] = { by: myName(), at: new Date().toISOString() }; }
     work[D] = t;
     commit(); render();
   }
@@ -443,6 +450,15 @@
     return '<div class="closers"><div class="stockgroup">Who is closing (choose 2)</div>' + selects.join(' ') + '</div>';
   }
 
+  function meHtml() {
+    var me = myName();
+    var opts = '<option value="">Choose</option>' + NAMES.map(function (n) { return '<option' + (me === n ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('');
+    return '<div class="closers"><div class="stockgroup">Who is ticking on this phone</div>'
+      + '<select data-me="1" aria-label="Who is ticking">' + opts + '</select>'
+      + (me ? '' : '<div class="tiny">Choose your name so your ticks show who did them.</div>')
+      + '</div>';
+  }
+
   // Sends the day's ticks and closers to the Google Sheet (one column per day).
   function sendToSheet(day) {
     if (!SHEET_URL) { return; }
@@ -588,6 +604,7 @@
     "Clean inside and outside all 5 fridges, under fruit fridge": "Clean 5 fridges",
     "Clean all bin areas, inside and outside all bins, left-hand side of coffee machine (unscrew filter, soak parts)": "Clean bin areas",
     "Clean lights and pictures, dust big menu display boards, clean plant inside toilet": "Lights and pictures",
+    "Replenish stocks from downstairs": "Replenish stocks",
     "Clean and tidy sauce and sugar station": "Sauce station",
     "Clean downstairs cake freezer and fridge": "Cake freezer"
   };
@@ -714,6 +731,7 @@
     h += tabsHtml();
     if (currentTab === 'stock') { h += stockHtml(t); } else {
     h += closerHtml(t);
+    h += meHtml();
     h += '<div class="progress">'
       + '<div class="bar"><div class="fill" style="width:' + pct + '%"></div></div>'
       + '<div class="count"><span>' + done.length + ' of ' + total + ' done</span>'
@@ -730,7 +748,7 @@
         h += '<li data-key="' + esc(key) + '" class="' + (on ? 'done' : '') + '">'
           + '<input type="checkbox" tabindex="-1"' + (on ? ' checked' : '') + '>'
           + '<span class="time">' + esc(it[0]) + '</span>'
-          + '<span class="task">' + esc(it[1]) + noteHtml(key) + '</span>'
+          + '<span class="task">' + esc(it[1]) + (on ? doneBy(t[key]) : '') + noteHtml(key) + '</span>'
           + '<span class="mins">' + (it[2] === "tbc" ? 'tbc' : esc(it[2]) + ' min') + '</span></li>';
       });
       h += '</ul>';
@@ -763,7 +781,7 @@
       h += '<li data-key="' + esc(key) + '" class="' + (on ? 'done' : '') + '">'
         + '<input type="checkbox" tabindex="-1"' + (on ? ' checked' : '') + '>'
         + '<span class="time"></span>'
-        + '<span class="task">' + esc(g) + noteHtml("gen|" + g) + '</span>'
+        + '<span class="task">' + esc(g) + (on ? doneBy(t[key]) : '') + noteHtml("gen|" + g) + '</span>'
         + '<span class="mins"></span></li>';
     });
     h += '</ul>';
@@ -856,6 +874,7 @@
     if (!el || !el.matches) return;
     if (el.matches("input.note-in")) { setWork("note|" + el.getAttribute("data-note"), el.value); return; }
     if (el.matches("textarea[data-handover]")) { setWork("handover", el.value); return; }
+    if (el.matches("select[data-me]")) { store(K_ME, el.value); render(); return; }
     if (el.matches("select[data-closer]")) {
       var tc = ticks();
       snapshot();
