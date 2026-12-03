@@ -3,62 +3,71 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Evening Shift Checklist (5pm to 12am)</title>
+<title>Circle &amp; Slice Evening Shift</title>
 <style>
-  :root { --ink:#1f2a33; --muted:#6b7780; --line:#d9dfe3; --bg:#ffffff; --band:#e6eef2; --accent:#2f4858; --done:#f3f6f8; }
+  :root { --ink:#1f2a33; --muted:#6b7780; --line:#d9dfe3; --bg:#ffffff; --band:#e6eef2; --accent:#2f4858; --done:#f3f6f8; --warn:#b5523b; }
   @media (prefers-color-scheme: dark) {
-    :root { --ink:#e8edf0; --muted:#9aa6ae; --line:#3a4650; --bg:#15191d; --band:#22303a; --accent:#7fa6b8; --done:#1b2228; }
+    :root { --ink:#e8edf0; --muted:#9aa6ae; --line:#3a4650; --bg:#15191d; --band:#22303a; --accent:#7fa6b8; --done:#1b2228; --warn:#e08a74; }
   }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   body { margin:0; font-family: Georgia, "Times New Roman", serif; color:var(--ink); background:var(--bg); }
   main { max-width: 760px; margin: 0 auto; padding: 20px 16px 48px; }
   h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  nav { margin: 6px 0 14px; font-size: .95rem; }
+  nav a { color: var(--muted); text-decoration: none; padding: 4px 2px; margin-right: 14px; border-bottom: 2px solid transparent; }
+  nav a.on { color: var(--ink); border-bottom-color: var(--accent); }
   .sub { color: var(--muted); font-size: .9rem; margin-bottom: 14px; }
+  .datebar { font-size: 1rem; margin-bottom: 10px; }
+  .notice { font-size: .9rem; border-left: 3px solid var(--accent); padding: 6px 10px; margin: 14px 0; background: var(--done); }
   .progress { position: sticky; top: 0; background: var(--bg); padding: 10px 0; border-bottom: 1px solid var(--line); z-index: 2; }
   .bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
   .fill { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
-  .count { font-size: .9rem; margin-top: 6px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .count { font-size: .9rem; margin-top: 6px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; }
   button { font: inherit; font-size: .85rem; padding: 6px 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 6px; cursor: pointer; }
-  button.danger { border-color: #b5523b; color: #b5523b; }
+  button:disabled { opacity: .4; cursor: default; }
+  button.danger { border-color: var(--warn); color: var(--warn); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
   h2 { font-size: 1rem; margin: 22px 0 6px; padding: 6px 10px; background: var(--band); color: var(--accent); }
   ul { list-style: none; padding: 0; margin: 0; }
   li { display: grid; grid-template-columns: 26px 62px 1fr 48px; gap: 10px; align-items: start; padding: 10px 8px; border-bottom: 1px solid var(--line); cursor: pointer; }
   li:active { background: var(--done); }
-  input[type=checkbox] { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--accent); cursor: pointer; }
+  input[type=checkbox] { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--accent); cursor: pointer; pointer-events: none; }
   .time { font-variant-numeric: tabular-nums; font-weight: bold; }
   .mins { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; font-size: .9rem; }
   li.done .task, li.done .time, li.done .mins { color: var(--muted); text-decoration: line-through; }
+  .savebar { position: sticky; bottom: 0; background: var(--bg); border-top: 1px solid var(--line); padding: 10px 0; margin-top: 18px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .tiny { font-size: .8rem; color: var(--muted); }
   .note { font-size: .85rem; color: var(--muted); margin-top: 18px; line-height: 1.5; }
-  .notice { font-size: .9rem; border-left: 3px solid var(--accent); padding: 6px 10px; margin: 14px 0; background: var(--done); }
+  table { width: 100%; border-collapse: collapse; font-size: .85rem; margin-top: 12px; }
+  th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--accent); }
+  tr.blank td { color: var(--muted); }
+  @media print {
+    nav, .actions, .savebar, .notice, .sub, .no-print { display: none !important; }
+    body { color: #000; background: #fff; }
+    main { max-width: none; padding: 0; }
+    table { font-size: 10pt; }
+    tr { break-inside: avoid; }
+  }
 </style>
 </head>
 <body>
 <main>
-  <h1>Evening Shift Checklist (5pm to 12am)</h1>
-  <div class="sub">24-hour times. Times are based on estimates so far, so check them against a real shift. Tap a task to tick it.</div>
+  <h1>Circle &amp; Slice Evening Shift</h1>
+  <nav>
+    <a href="#today" id="navToday">Today</a>
+    <a href="#logs" id="navLogs">Logs</a>
+  </nav>
 
-  <div class="notice">Breaks: both breaks should be taken between 18:30 and 21:00.</div>
-
-  <div class="progress">
-    <div class="bar"><div class="fill" id="fill"></div></div>
-    <div class="count">
-      <span id="count">0 of 0 done</span>
-      <button id="reset" class="danger">Reset for new shift</button>
-    </div>
-  </div>
-
-  <div id="list"></div>
-
-  <div class="note">
-    Open issues: (1) Packing before 23:00 from back-of-house stock, so the display stays full. (2) The oven cool-down runs until midnight, so the clean finishes after the 00:00 leave time. (3) Quiet-time jobs (cake dating, sweeping) depend on gaps in service. (4) Soup handover is for soup days only.<br><br>
-    Ticks are saved in this browser only, so they won't show on another device.
-  </div>
+  <div id="view"></div>
 </main>
 
 <script>
 (function () {
-  var KEY = "circle-slice-evening-v1";
-  var sections = [
+  var K_WORK = "circle-slice-work-v2", K_LOGS = "circle-slice-logs-v2", K_UNDO = "circle-slice-undo-v2";
+
+  var SECTIONS = [
     { title: "Start of shift", items: [
       ["17:00", "Stock check against target levels", "7"],
       ["17:00", "Refill drinks fridge", "5"],
@@ -106,69 +115,257 @@
     ]}
   ];
 
-  var flat = [];
-  sections.forEach(function (s) { s.items.forEach(function (i) { flat.push(i); }); });
-
-  var state = {};
-  try { state = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { state = {}; }
-
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
-
-  var list = document.getElementById("list");
-  var rows = [];
-
-  sections.forEach(function (s) {
-    var h = document.createElement("h2");
-    h.textContent = s.title;
-    list.appendChild(h);
-    var ul = document.createElement("ul");
-    s.items.forEach(function (item) {
-      var key = item[0] + "|" + item[1];
-      var li = document.createElement("li");
-      var cb = document.createElement("input");
-      cb.type = "checkbox";
-      cb.checked = !!state[key];
-      var t = document.createElement("span"); t.className = "time"; t.textContent = item[0];
-      var task = document.createElement("span"); task.className = "task"; task.textContent = item[1];
-      var m = document.createElement("span"); m.className = "mins"; m.textContent = item[2] + " min";
-      li.appendChild(cb); li.appendChild(t); li.appendChild(task); li.appendChild(m);
-      function paint() { li.classList.toggle("done", cb.checked); }
-      li.addEventListener("click", function (e) {
-        if (e.target !== cb) { cb.checked = !cb.checked; }
-        state[key] = cb.checked; save(); paint(); update();
-      });
-      paint();
-      ul.appendChild(li);
-      rows.push({ cb: cb, li: li });
+  var FLAT = [];
+  SECTIONS.forEach(function (s) {
+    s.items.forEach(function (it) {
+      FLAT.push({ time: it[0], task: it[1], mins: parseFloat(it[2]) || 0, key: it[0] + "|" + it[1] });
     });
-    list.appendChild(ul);
   });
 
-  function update() {
-    var done = flat.filter(function (i) { return state[i[0] + "|" + i[1]]; }).length;
-    var total = flat.length;
-    document.getElementById("count").textContent = done + " of " + total + " done";
-    document.getElementById("fill").style.width = (total ? (done / total * 100) : 0) + "%";
+  // ---------- helpers ----------
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function ymd(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function parseYmd(s) { var p = s.split("-").map(Number); return new Date(p[0], p[1] - 1, p[2], 12); }
+  // Before noon counts as the previous evening's shift.
+  function shiftDate() { var d = new Date(); if (d.getHours() < 12) d.setDate(d.getDate() - 1); return ymd(d); }
+  function longDate(s) { return parseYmd(s).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }); }
+  function shortDay(s) { return parseYmd(s).toLocaleDateString("en-GB", { weekday: "short" }); }
+  function timeOf(iso) { return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }); }
+  function round1(x) { return Math.round(x * 10) / 10; }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
   }
-  update();
+  function load(k, def) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? def : v; } catch (e) { return def; } }
+  function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-  var resetBtn = document.getElementById("reset");
+  // ---------- state ----------
+  // work: ticks for each shift date, e.g. work["2026-12-03"]["17:00|Refill drinks fridge"] = true
+  // logs: saved days, e.g. logs["2026-12-03"] = { savedAt, sig, done, total, minsDone, minsTotal, missed }
+  var work = load(K_WORK, {});
+  var logs = load(K_LOGS, {});
+  var undoStack = load(K_UNDO, []);
+  var D = shiftDate();
   var armed = false, armTimer = null;
-  resetBtn.addEventListener("click", function () {
-    if (!armed) {
-      armed = true;
-      resetBtn.textContent = "Tap again to clear";
-      armTimer = setTimeout(function () { armed = false; resetBtn.textContent = "Reset for new shift"; }, 4000);
-      return;
+
+  function commit() { store(K_WORK, work); store(K_LOGS, logs); store(K_UNDO, undoStack); }
+  function snapshot() {
+    undoStack.push(JSON.stringify({ work: work, logs: logs }));
+    if (undoStack.length > 30) undoStack.shift();
+  }
+  function undo() {
+    if (!undoStack.length) return;
+    var prev = JSON.parse(undoStack.pop());
+    work = prev.work; logs = prev.logs;
+    commit(); render();
+  }
+
+  function ticks() { return work[D] || {}; }
+  function doneItems(t) { return FLAT.filter(function (i) { return t[i.key]; }); }
+  function sig(t) { return doneItems(t).map(function (i) { return i.key; }).join(";"); }
+  function sumMins(list) { return list.reduce(function (a, i) { return a + i.mins; }, 0); }
+
+  function toggle(key) {
+    snapshot();
+    var t = work[D] || {};
+    if (t[key]) { delete t[key]; } else { t[key] = true; }
+    work[D] = t;
+    commit(); render();
+  }
+
+  function saveDay() {
+    snapshot();
+    var t = ticks(), done = doneItems(t);
+    logs[D] = {
+      savedAt: new Date().toISOString(),
+      sig: sig(t),
+      done: done.length,
+      total: FLAT.length,
+      minsDone: round1(sumMins(done)),
+      minsTotal: round1(sumMins(FLAT)),
+      missed: FLAT.filter(function (i) { return !t[i.key]; }).map(function (i) { return i.time + " " + i.task; })
+    };
+    commit(); render();
+  }
+
+  function clearToday() {
+    snapshot();
+    delete work[D];
+    commit(); render();
+  }
+
+  // ---------- logs table ----------
+  function dateRange() {
+    var keys = Object.keys(logs).sort();
+    var start = keys.length ? keys[0] : D;
+    var end = (keys.length && keys[keys.length - 1] > D) ? keys[keys.length - 1] : D;
+    var out = [], d = parseYmd(start), last = parseYmd(end);
+    while (d <= last) { out.push(ymd(d)); d.setDate(d.getDate() + 1); }
+    return out;
+  }
+
+  function rowFor(date) {
+    var l = logs[date];
+    var r = { date: date, day: shortDay(date), status: "", blank: false, done: "", mins: "", notCount: "", notList: "" };
+    if (!l) {
+      if (date === D) { r.status = "Not saved yet"; } else { r.status = "Blank"; r.blank = true; }
+      return r;
     }
-    clearTimeout(armTimer);
-    armed = false;
-    resetBtn.textContent = "Reset for new shift";
-    state = {};
-    save();
-    rows.forEach(function (r) { r.cb.checked = false; r.li.classList.remove("done"); });
-    update();
+    var changed = date === D && l.sig !== sig(ticks());
+    r.status = changed ? "Saved, changed since" : "Saved";
+    r.done = l.done + " of " + l.total;
+    r.mins = l.minsDone + " of " + l.minsTotal;
+    r.notCount = l.missed.length;
+    r.notList = l.missed.join("; ");
+    return r;
+  }
+
+  function tableRows() {
+    var head = ["Date", "Day", "Status", "Tasks done", "Minutes done", "Not ticked (count)", "Not ticked (tasks)"];
+    var body = dateRange().map(function (date) {
+      var r = rowFor(date);
+      return [r.date, r.day, r.status, r.done, r.mins, r.notCount, r.notList];
+    });
+    return [head].concat(body);
+  }
+
+  function csvCell(v) {
+    v = String(v);
+    return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  }
+
+  function downloadCsv() {
+    var csv = tableRows().map(function (r) { return r.map(csvCell).join(","); }).join("\r\n");
+    var blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "circle-slice-shift-logs.csv";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  function copyForSheets(btn) {
+    var tsv = tableRows().map(function (r) {
+      return r.map(function (v) { return String(v).replace(/[\t\n\r]/g, " "); }).join("\t");
+    }).join("\n");
+    flash(btn, "Copying...");
+    navigator.clipboard.writeText(tsv).then(function () {
+      flash(btn, "Copied, paste into Sheets");
+    }, function () {
+      flash(btn, "Copy failed, use CSV");
+    });
+  }
+
+  function flash(btn, msg) {
+    var old = btn.getAttribute("data-label") || btn.textContent;
+    btn.setAttribute("data-label", old);
+    btn.textContent = msg;
+    setTimeout(function () { btn.textContent = old; }, 2000);
+  }
+
+  // ---------- views ----------
+  function todayHtml() {
+    var t = ticks(), done = doneItems(t), total = FLAT.length;
+    var l = logs[D];
+    var saveState = !l ? "Not saved yet"
+      : (l.sig === sig(t) ? "Saved " + timeOf(l.savedAt) : "Saved " + timeOf(l.savedAt) + ", changed since");
+    var pct = total ? (done.length / total * 100) : 0;
+
+    var h = '<div class="datebar">Shift date: <strong>' + esc(longDate(D)) + '</strong></div>';
+    h += '<div class="sub">24-hour times. Times are based on estimates so far, so check them against a real shift. Tap a task to tick it.</div>';
+    h += '<div class="notice">Breaks: both breaks should be taken between 18:30 and 21:00.</div>';
+
+    h += '<div class="progress">'
+      + '<div class="bar"><div class="fill" style="width:' + pct + '%"></div></div>'
+      + '<div class="count"><span>' + done.length + ' of ' + total + ' done</span>'
+      + '<span class="actions">'
+      + '<button data-action="undo"' + (undoStack.length ? '' : ' disabled') + '>Undo</button>'
+      + '<button data-action="clear" class="danger">' + (armed ? 'Tap again to clear' : "Clear today's ticks") + '</button>'
+      + '</span></div></div>';
+
+    SECTIONS.forEach(function (s) {
+      h += '<h2>' + esc(s.title) + '</h2><ul>';
+      s.items.forEach(function (it) {
+        var key = it[0] + "|" + it[1];
+        var on = !!t[key];
+        h += '<li data-key="' + esc(key) + '" class="' + (on ? 'done' : '') + '">'
+          + '<input type="checkbox" tabindex="-1"' + (on ? ' checked' : '') + '>'
+          + '<span class="time">' + esc(it[0]) + '</span>'
+          + '<span class="task">' + esc(it[1]) + '</span>'
+          + '<span class="mins">' + esc(it[2]) + ' min</span></li>';
+      });
+      h += '</ul>';
+    });
+
+    h += '<div class="savebar"><span class="tiny">' + esc(saveState) + '</span>'
+      + '<button data-action="save" class="primary">Save day to logs</button></div>';
+
+    h += '<div class="note">Saved days go into the Logs page. Saved logs and ticks are kept in this browser only, so they won\'t show on another device. Export the logs regularly.<br><br>'
+      + 'Open issues: (1) Packing before 23:00 from back-of-house stock, so the display stays full. (2) The oven cool-down runs until midnight, so the clean finishes after the 00:00 leave time. (3) Quiet-time jobs (cake dating, sweeping) depend on gaps in service. (4) Soup handover is for soup days only.</div>';
+    return h;
+  }
+
+  function logsHtml() {
+    var rows = dateRange().map(rowFor);
+    var h = '<div class="sub">One row per day, from the first saved shift to today. "Blank" means no log was saved for that day.</div>';
+    h += '<div class="actions no-print">'
+      + '<button data-action="csv" class="primary">Download CSV</button>'
+      + '<button data-action="copy">Copy for Google Sheets</button>'
+      + '<button data-action="print">Print or save as PDF</button></div>';
+    h += '<div class="tiny no-print" style="margin-top:8px">The CSV opens in Google Sheets with File, Import, Upload. The copy button pastes straight into a sheet. The full list of unticked tasks is in the export.</div>';
+    h += '<table><thead><tr><th>Date</th><th>Day</th><th>Status</th><th>Tasks done</th><th>Minutes done</th><th>Not ticked</th></tr></thead><tbody>';
+    rows.forEach(function (r) {
+      h += '<tr class="' + (r.blank ? 'blank' : '') + '">'
+        + '<td>' + esc(r.date) + '</td><td>' + esc(r.day) + '</td><td>' + esc(r.status) + '</td>'
+        + '<td>' + esc(r.done) + '</td><td>' + esc(r.mins) + '</td><td>' + esc(r.notCount) + '</td></tr>';
+    });
+    h += '</tbody></table>';
+    return h;
+  }
+
+  // ---------- render and events ----------
+  var view = document.getElementById("view");
+
+  function render() {
+    D = shiftDate();
+    var onLogs = location.hash === "#logs";
+    document.getElementById("navToday").className = onLogs ? "" : "on";
+    document.getElementById("navLogs").className = onLogs ? "on" : "";
+    view.innerHTML = onLogs ? logsHtml() : todayHtml();
+  }
+
+  view.addEventListener("click", function (e) {
+    var li = e.target.closest ? e.target.closest("li[data-key]") : null;
+    if (li) { toggle(li.getAttribute("data-key")); return; }
+
+    var b = e.target.closest ? e.target.closest("[data-action]") : null;
+    if (!b || b.disabled) return;
+    var action = b.getAttribute("data-action");
+
+    if (action === "undo") { undo(); }
+    else if (action === "save") { saveDay(); }
+    else if (action === "clear") {
+      if (!armed) {
+        armed = true;
+        clearTimeout(armTimer);
+        armTimer = setTimeout(function () { armed = false; render(); }, 4000);
+        render();
+        return;
+      }
+      clearTimeout(armTimer);
+      armed = false;
+      clearToday();
+    }
+    else if (action === "csv") { downloadCsv(); }
+    else if (action === "copy") { copyForSheets(b); }
+    else if (action === "print") { window.print(); }
   });
+
+  window.addEventListener("hashchange", render);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) render(); });
+  render();
 })();
 </script>
 </body>
