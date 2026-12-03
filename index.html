@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evening Shift Checklist (5pm to 12am)</title>
+<style>
+  :root { --ink:#1f2a33; --muted:#6b7780; --line:#d9dfe3; --bg:#ffffff; --band:#e6eef2; --accent:#2f4858; --done:#f3f6f8; }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink:#e8edf0; --muted:#9aa6ae; --line:#3a4650; --bg:#15191d; --band:#22303a; --accent:#7fa6b8; --done:#1b2228; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  body { margin:0; font-family: Georgia, "Times New Roman", serif; color:var(--ink); background:var(--bg); }
+  main { max-width: 760px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: .9rem; margin-bottom: 14px; }
+  .progress { position: sticky; top: 0; background: var(--bg); padding: 10px 0; border-bottom: 1px solid var(--line); z-index: 2; }
+  .bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+  .fill { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  .count { font-size: .9rem; margin-top: 6px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  button { font: inherit; font-size: .85rem; padding: 6px 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 6px; cursor: pointer; }
+  button.danger { border-color: #b5523b; color: #b5523b; }
+  h2 { font-size: 1rem; margin: 22px 0 6px; padding: 6px 10px; background: var(--band); color: var(--accent); }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { display: grid; grid-template-columns: 26px 62px 1fr 48px; gap: 10px; align-items: start; padding: 10px 8px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  li:active { background: var(--done); }
+  input[type=checkbox] { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--accent); cursor: pointer; }
+  .time { font-variant-numeric: tabular-nums; font-weight: bold; }
+  .mins { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; font-size: .9rem; }
+  li.done .task, li.done .time, li.done .mins { color: var(--muted); text-decoration: line-through; }
+  .note { font-size: .85rem; color: var(--muted); margin-top: 18px; line-height: 1.5; }
+  .notice { font-size: .9rem; border-left: 3px solid var(--accent); padding: 6px 10px; margin: 14px 0; background: var(--done); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Evening Shift Checklist (5pm to 12am)</h1>
+  <div class="sub">24-hour times. Times are based on estimates so far, so check them against a real shift. Tap a task to tick it.</div>
+
+  <div class="notice">Breaks: both breaks should be taken between 18:30 and 21:00.</div>
+
+  <div class="progress">
+    <div class="bar"><div class="fill" id="fill"></div></div>
+    <div class="count">
+      <span id="count">0 of 0 done</span>
+      <button id="reset" class="danger">Reset for new shift</button>
+    </div>
+  </div>
+
+  <div id="list"></div>
+
+  <div class="note">
+    Open issues: (1) Packing before 23:00 from back-of-house stock, so the display stays full. (2) The oven cool-down runs until midnight, so the clean finishes after the 00:00 leave time. (3) Quiet-time jobs (cake dating, sweeping) depend on gaps in service. (4) Soup handover is for soup days only.<br><br>
+    Ticks are saved in this browser only, so they won't show on another device.
+  </div>
+</main>
+
+<script>
+(function () {
+  var KEY = "circle-slice-evening-v1";
+  var sections = [
+    { title: "Start of shift", items: [
+      ["17:00", "Stock check against target levels", "7"],
+      ["17:00", "Refill drinks fridge", "5"],
+      ["17:05", "Restock teas from cupboard", "5"],
+      ["17:07", "Restock salad box, cupboards, under cakes", "20"],
+      ["17:10", "Restock and clean cannoli tray", "8"],
+      ["17:20", "Top up table sugars and salts", "15"],
+      ["17:35", "Date and box cakes (quiet time, move to a gap)", "9"],
+      ["17:44", "Restock in front of coffee machine (two people)", "2"]
+    ]},
+    { title: "Middle of shift", items: [
+      ["18:30", "Break", "30"],
+      ["19:00", "Break", "30"],
+      ["19:35", "Sweep behind fridges (quiet time, move to a gap)", "4"],
+      ["22:00", "Soup handover to chef (soup days only)", "2"]
+    ]},
+    { title: "Before 11pm", items: [
+      ["22:40", "Pack Too Good To Go bags 1 to 7 from back-of-house stock", "14"],
+      ["22:40", "Pack Too Good To Go bags 8 to 13 from back-of-house stock", "12"]
+    ]},
+    { title: "11pm to 11:30", items: [
+      ["23:00", "Hand Too Good To Go bags to collection", "2"],
+      ["23:00", "Clean juice machine and blender", "5"],
+      ["23:05", "Clean microwave", "2"],
+      ["23:05", "Boards and trays to KP (once food is cleared)", "1"],
+      ["23:07", "Coffee machine: cleaning cycle, pot, filter, powder pots, mat, wipe down (keep one side in use until 23:30)", "10"],
+      ["23:20", "Get boards back from KP", "5"]
+    ]},
+    { title: "11:30 onwards", items: [
+      ["23:30", "Coffee machine: water tray and puck tray to KP (once machine is no longer in use)", "0.3"],
+      ["23:30", "Cover cannolis", "0"],
+      ["23:30", "Switch oven off and start cool-down (wait)", "30"],
+      ["23:30", "Do report", "4"],
+      ["23:31", "Put cakes away in fridge boxes", "5"],
+      ["23:34", "Bread, keys and money downstairs", "2"],
+      ["23:36", "Bins out, replace outside bin area for KP", "4"],
+      ["23:36", "Quick deep clean (e.g. tea shelves)", "10"],
+      ["23:40", "Clean glass barrier (after all food is cleared)", "2"],
+      ["23:42", "Clean all surfaces after packing away", "1"],
+      ["23:43", "Wipe device screens, leave charging", "1"],
+      ["23:44", "Final drinks fridge check (1 to 2 drinks left)", "1"],
+      ["23:46", "Take photos of deep clean and send", "1"],
+      ["00:00", "Oven clean and dry (after cool-down)", "10"],
+      ["00:00", "Leave", "0"]
+    ]}
+  ];
+
+  var flat = [];
+  sections.forEach(function (s) { s.items.forEach(function (i) { flat.push(i); }); });
+
+  var state = {};
+  try { state = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { state = {}; }
+
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+  var list = document.getElementById("list");
+  var rows = [];
+
+  sections.forEach(function (s) {
+    var h = document.createElement("h2");
+    h.textContent = s.title;
+    list.appendChild(h);
+    var ul = document.createElement("ul");
+    s.items.forEach(function (item) {
+      var key = item[0] + "|" + item[1];
+      var li = document.createElement("li");
+      var cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = !!state[key];
+      var t = document.createElement("span"); t.className = "time"; t.textContent = item[0];
+      var task = document.createElement("span"); task.className = "task"; task.textContent = item[1];
+      var m = document.createElement("span"); m.className = "mins"; m.textContent = item[2] + " min";
+      li.appendChild(cb); li.appendChild(t); li.appendChild(task); li.appendChild(m);
+      function paint() { li.classList.toggle("done", cb.checked); }
+      li.addEventListener("click", function (e) {
+        if (e.target !== cb) { cb.checked = !cb.checked; }
+        state[key] = cb.checked; save(); paint(); update();
+      });
+      paint();
+      ul.appendChild(li);
+      rows.push({ cb: cb, li: li });
+    });
+    list.appendChild(ul);
+  });
+
+  function update() {
+    var done = flat.filter(function (i) { return state[i[0] + "|" + i[1]]; }).length;
+    var total = flat.length;
+    document.getElementById("count").textContent = done + " of " + total + " done";
+    document.getElementById("fill").style.width = (total ? (done / total * 100) : 0) + "%";
+  }
+  update();
+
+  var resetBtn = document.getElementById("reset");
+  var armed = false, armTimer = null;
+  resetBtn.addEventListener("click", function () {
+    if (!armed) {
+      armed = true;
+      resetBtn.textContent = "Tap again to clear";
+      armTimer = setTimeout(function () { armed = false; resetBtn.textContent = "Reset for new shift"; }, 4000);
+      return;
+    }
+    clearTimeout(armTimer);
+    armed = false;
+    resetBtn.textContent = "Reset for new shift";
+    state = {};
+    save();
+    rows.forEach(function (r) { r.cb.checked = false; r.li.classList.remove("done"); });
+    update();
+  });
+})();
+</script>
+</body>
+</html>
