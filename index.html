@@ -226,7 +226,12 @@
   var armed = false, armTimer = null;
   var currentTab = "checklist";
 
-  function commit() { store(K_WORK, work); store(K_LOGS, logs); store(K_UNDO, undoStack); }
+  function commit() { store(K_WORK, work); store(K_LOGS, logs); store(K_UNDO, undoStack); pushWork(D); }
+
+  // Shared online copy (Firebase Realtime Database). Set once the connection is ready.
+  var dbSet = null;
+  function pushWork(day) { if (dbSet) { dbSet("shifts/" + day, JSON.stringify(work[day] || {})); } }
+  function pushLog(day) { if (dbSet) { dbSet("logs/" + day, JSON.stringify(logs[day] || null)); } }
   function snapshot() {
     undoStack.push(JSON.stringify({ work: work, logs: logs }));
     if (undoStack.length > 30) undoStack.shift();
@@ -235,6 +240,7 @@
     if (!undoStack.length) return;
     var prev = JSON.parse(undoStack.pop());
     work = prev.work; logs = prev.logs;
+    Object.keys(logs).forEach(pushLog);
     commit(); render();
   }
 
@@ -281,6 +287,7 @@
       notes: notesFor(t),
       handover: t.handover || ""
     };
+    pushLog(D);
     commit(); render();
   }
 
@@ -445,10 +452,7 @@
       "",
       "TASK NOTES:", bullets(notes)
     ].join("\n");
-    var url = "mailto:" + encodeURIComponent(HANDOVER_EMAIL)
-      + "?subject=" + encodeURIComponent("Circle & Slice handover " + longDate(D))
-      + "&body=" + encodeURIComponent(body);
-    window.location.href = url;
+    window.location.href = "https://wa.me/?text=" + encodeURIComponent(body);
   }
 
   function setWork(key, value) {
@@ -607,7 +611,7 @@
     h += '<h2>Handover notes</h2><textarea class="handover" data-handover="1" rows="4" placeholder="Anything the next person needs to know">' + esc(t.handover || "") + '</textarea>';
 
     h += '<div class="savebar"><span class="tiny">' + esc(saveState) + '</span>'
-      + '<span class="actions"><button data-action="email">Email handover</button><button data-action="save" class="primary">Save day to logs</button></span></div>';
+      + '<span class="actions"><button data-action="email">WhatsApp handover</button><button data-action="save" class="primary">Save day to logs</button></span></div>';
 
     h += '<div class="note">Saved days go into the Logs page. Saved logs and ticks are kept in this browser only, so they won\'t show on another device. Export the logs regularly.<br><br>'
       + 'Open issues: (1) Too Good To Go packing from 22:40, keeping two bags ahead, so the display stays full (to confirm with Josh). (2) The oven goes off at 23:30 and needs 30 minutes to cool, so the 23:50 clean may need the switch-off earlier. (3) Quiet-time jobs (cake dating, sweeping) depend on gaps in service. (4) Soup handover is for soup days only.</div>';
@@ -701,6 +705,51 @@
     work[D] = t;
     commit(); render();
   });
+
+  // Connect to the shared database. If it can't connect, the page keeps working on this device.
+  var FB_CONFIG = {
+    apiKey: "AIzaSyAmgboOpEonAzbeIt37DV8pt5XijcdSids",
+    authDomain: "circle-and-slice-database.firebaseapp.com",
+    databaseURL: "https://circle-and-slice-database-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "circle-and-slice-database",
+    storageBucket: "circle-and-slice-database.firebasestorage.app",
+    messagingSenderId: "229146741807",
+    appId: "1:229146741807:web:0d4a89eeaf75e1e4668ada"
+  };
+
+  function refreshIfIdle() {
+    var a = document.activeElement;
+    if (a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT")) { return; }
+    render();
+  }
+
+  Promise.all([
+    import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"),
+    import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js")
+  ]).then(function (mods) {
+    var app = mods[0].initializeApp(FB_CONFIG);
+    var fdb = mods[1].getDatabase(app);
+    var fref = mods[1].ref, fset = mods[1].set, fon = mods[1].onValue;
+    dbSet = function (path, value) { fset(fref(fdb, path), value).catch(function () {}); };
+
+    fon(fref(fdb, "shifts"), function (snap) {
+      var v = snap.val();
+      if (!v) { Object.keys(work).forEach(pushWork); return; }
+      var next = {};
+      Object.keys(v).forEach(function (d) { try { next[d] = JSON.parse(v[d]) || {}; } catch (e) {} });
+      work = next; store(K_WORK, work);
+      refreshIfIdle();
+    });
+
+    fon(fref(fdb, "logs"), function (snap) {
+      var v = snap.val();
+      if (!v) { Object.keys(logs).forEach(pushLog); return; }
+      var next = {};
+      Object.keys(v).forEach(function (d) { try { var l = JSON.parse(v[d]); if (l) { next[d] = l; } } catch (e) {} });
+      logs = next; store(K_LOGS, logs);
+      refreshIfIdle();
+    });
+  }).catch(function () { /* not connected: keep working on this device */ });
 
   window.addEventListener("hashchange", render);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) render(); });
