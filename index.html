@@ -79,25 +79,24 @@
       ["17:44", "Restock in front of coffee machine (two people)", "2"]
     ]},
     { title: "Middle of shift", items: [
-      ["18:30", "Break", "30"],
-      ["19:00", "Break", "30"],
+      ["18:30-21:30", "Break 1 (30 min, anytime in this window)", "30"],
+      ["18:30-21:30", "Break 2 (30 min, anytime in this window)", "30"],
       ["19:35", "Sweep behind fridges (quiet time, move to a gap)", "4"],
       ["22:00", "Soup handover to chef (soup days only)", "2"]
     ]},
     { title: "Before 11pm", items: [
-      ["22:40", "Pack Too Good To Go bags 1 to 7 from back-of-house stock", "14"],
-      ["22:40", "Pack Too Good To Go bags 8 to 13 from back-of-house stock", "12"]
+      ["22:40", "Pack Too Good To Go bags, keeping two bags ahead of collection", "26"],
+      ["22:40", "Check spare salad stock, and if soup is on its last day check whether it needs packing for Too Good To Go", "tbc"]
     ]},
     { title: "11pm to 11:30", items: [
       ["23:00", "Hand Too Good To Go bags to collection", "2"],
       ["23:00", "Clean juice machine and blender", "5"],
       ["23:05", "Clean microwave", "2"],
-      ["23:05", "Boards and trays to KP (once food is cleared)", "1"],
       ["23:07", "Coffee machine: cleaning cycle, pot, filter, powder pots, mat, wipe down (keep one side in use until 23:30)", "10"],
-      ["23:20", "Get boards back from KP", "5"]
     ]},
     { title: "11:30 onwards", items: [
       ["23:30", "Coffee machine: water tray and puck tray to KP (once machine is no longer in use)", "0.3"],
+      ["23:30", "All boards and display plates to KP", "1"],
       ["23:30", "Cover cannolis", "0"],
       ["23:30", "Switch oven off and start cool-down (wait)", "30"],
       ["23:30", "Do report", "4"],
@@ -109,8 +108,10 @@
       ["23:42", "Clean all surfaces after packing away", "1"],
       ["23:43", "Wipe device screens, leave charging", "1"],
       ["23:44", "Final drinks fridge check (1 to 2 drinks left)", "1"],
-      ["23:46", "Take photos of deep clean and send", "1"],
-      ["00:00", "Oven clean and dry (after cool-down)", "10"],
+      ["23:31", "Get boards and display plates back from KP", "5"],
+      ["23:46", "Take photos of deep clean", "1"],
+      ["23:50", "Oven clean and dry (after cool-down)", "10"],
+      ["00:00", "Send deep cleaning photos", "1"],
       ["00:00", "Leave", "0"]
     ]}
   ];
@@ -275,7 +276,7 @@
 
     var h = '<div class="datebar">Shift date: <strong>' + esc(longDate(D)) + '</strong></div>';
     h += '<div class="sub">24-hour times. Times are based on estimates so far, so check them against a real shift. Tap a task to tick it.</div>';
-    h += '<div class="notice">Breaks: both breaks should be taken between 18:30 and 21:00.</div>';
+    h += '<div class="notice">Breaks: two 30-minute breaks, anytime between 18:30 and 21:30.</div>';
 
     h += '<div class="progress">'
       + '<div class="bar"><div class="fill" style="width:' + pct + '%"></div></div>'
@@ -294,7 +295,7 @@
           + '<input type="checkbox" tabindex="-1"' + (on ? ' checked' : '') + '>'
           + '<span class="time">' + esc(it[0]) + '</span>'
           + '<span class="task">' + esc(it[1]) + '</span>'
-          + '<span class="mins">' + esc(it[2]) + ' min</span></li>';
+          + '<span class="mins">' + (it[2] === "tbc" ? 'tbc' : esc(it[2]) + ' min') + '</span></li>';
       });
       h += '</ul>';
     });
@@ -303,7 +304,7 @@
       + '<button data-action="save" class="primary">Save day to logs</button></div>';
 
     h += '<div class="note">Saved days go into the Logs page. Saved logs and ticks are kept in this browser only, so they won\'t show on another device. Export the logs regularly.<br><br>'
-      + 'Open issues: (1) Packing before 23:00 from back-of-house stock, so the display stays full. (2) The oven cool-down runs until midnight, so the clean finishes after the 00:00 leave time. (3) Quiet-time jobs (cake dating, sweeping) depend on gaps in service. (4) Soup handover is for soup days only.</div>';
+      + 'Open issues: (1) Too Good To Go packing from 22:40, keeping two bags ahead, so the display stays full (to confirm with Josh). (2) The oven goes off at 23:30 and needs 30 minutes to cool, so the 23:50 clean may need the switch-off earlier. (3) Quiet-time jobs (cake dating, sweeping) depend on gaps in service. (4) Soup handover is for soup days only.</div>';
     return h;
   }
 
