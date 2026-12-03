@@ -474,15 +474,15 @@
         + NAMES.map(function (n) { return '<option' + (c[i] === n ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('')
         + '</select>';
     });
-    return '<div class="closers"><div class="stockgroup">Who is closing (choose 2)</div>' + selects.join(' ') + '</div>';
+    return '<div class="closers"><div class="stockgroup">Who is closing (2)</div>' + selects.join(' ') + '</div>';
   }
 
   function meHtml() {
     var me = myName();
     var opts = '<option value="">Choose</option>' + NAMES.map(function (n) { return '<option' + (me === n ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('');
-    return '<div class="closers"><div class="stockgroup">Who is ticking on this phone</div>'
+    return '<div class="closers"><div class="stockgroup">Ticking as</div>'
       + '<select data-me="1" aria-label="Who is ticking">' + opts + '</select>'
-      + (me ? '' : '<div class="tiny">Choose your name so your ticks show who did them.</div>')
+      + (me ? '' : '<div class="tiny">Pick your name so your ticks show who did them.</div>')
       + '</div>';
   }
 
@@ -742,8 +742,8 @@
     var pct = total ? (done.length / total * 100) : 0;
 
     var h = '<div class="datebar">Shift date: <strong>' + esc(longDate(D)) + '</strong></div>';
-    h += '<div class="sub">24-hour times. Times are based on estimates so far, so check them against a real shift. Tap a task to tick it.</div>';
-    h += '<div class="notice">Breaks: two 30-minute breaks, anytime between 18:30 and 21:30.</div>';
+    h += '<div class="sub">Tap a task to tick it. Times are estimates, so check them on a real shift.</div>';
+    h += '<div class="notice">Breaks: two 30-minute breaks, anytime from 18:30 to 21:30.</div>';
 
     h += tabsHtml();
     if (currentTab === 'stock') { h += stockHtml(t); } else if (currentTab === 'downstairs') { h += stockHtml(t, true); } else {
@@ -807,13 +807,13 @@
     h += '<h2>Handover notes</h2><textarea class="handover" data-handover="1" rows="4" placeholder="Anything the next person needs to know">' + esc(t.handover || "") + '</textarea>';
 
     h += '<h2>Handover draft</h2><div class="draft">' + esc(handoverText()) + '</div>'
-      + '<div class="tiny">This updates as stock is counted, tasks are ticked and notes are written.</div>';
+      + '<div class="tiny">Updates as you go.</div>';
 
     h += '<div class="savebar"><span class="tiny">' + esc(saveState) + '</span>'
       + '<span class="actions"><button data-action="email">WhatsApp handover</button><button data-action="save" class="primary">Save day to logs</button></span></div>';
 
-    h += '<div class="note">Saved days go into the Logs page. Saved logs and ticks are kept in this browser only, so they won\'t show on another device. Export the logs regularly.<br><br>'
-      + 'Open issues: (1) Too Good To Go packing from 22:40, keeping two bags ahead, so the display stays full (to confirm with Josh). (2) The oven goes off at 23:30 and needs 30 minutes to cool, so the 23:50 clean may need the switch-off earlier. (3) Quiet-time jobs (cake dating, sweeping) depend on gaps in service. (4) Soup handover is for soup days only.</div>';
+    h += '<div class="note">Saved days appear in Logs. Export the logs regularly.<br><br>'
+      + 'Open questions: Too Good To Go packing from 22:40 (confirm with Josh). Oven switch-off at 23:30 needs 30 minutes to cool, so the 23:50 clean may need to start earlier. Quiet-time jobs depend on gaps in service. Soup handover is for soup days only.</div>';
     return h;
   }
 
