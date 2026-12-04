@@ -77,6 +77,14 @@
   .tiny { font-size: .8rem; color: var(--muted); }
   .note { font-size: .85rem; color: var(--muted); margin-top: 18px; line-height: 1.5; }
   table { width: 100%; border-collapse: collapse; font-size: .85rem; margin-top: 12px; }
+  @media (max-width: 600px) {
+    table.logtable thead { display: none; }
+    table.logtable, table.logtable tbody, table.logtable tr, table.logtable td { display: block; width: 100%; }
+    table.logtable tr { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
+    table.logtable td { border: none; padding: 4px 0; display: flex; justify-content: space-between; gap: 12px; font-size: .95rem; text-align: right; }
+    table.logtable td::before { content: attr(data-label); color: var(--muted); text-align: left; }
+    table.logtable td:first-child { font-size: 1.05rem; font-weight: bold; }
+  }
   th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { color: var(--accent); }
   tr.blank td { color: var(--muted); }
@@ -835,12 +843,13 @@
       + (EDIT_SHEET_URL ? '<a class="linkbtn" href="' + esc(EDIT_SHEET_URL.replace(/\/edit.*$/, '/htmlview')) + '" target="_blank" rel="noopener">View logs sheet (read only)</a>' : '')
       + '<button data-action="pdf">Download PDF</button></div>';
     h += '<div class="tiny no-print" style="margin-top:8px">The CSV opens in Google Sheets with File, Import, Upload. The copy button pastes straight into a sheet. The full list of unticked tasks is in the export.</div>';
-    h += '<table><thead><tr><th>Date</th><th>Day</th><th>Status</th><th>Tasks done</th><th>Minutes done</th><th>Not ticked</th><th>Deep clean</th><th>Deep clean by</th><th>General</th><th>Restock needed</th><th>View</th></tr></thead><tbody>';
+    var cols = ["Date", "Day", "Status", "Tasks done", "Minutes done", "Not ticked", "Deep clean", "Deep clean by", "General", "Restock needed", "View"];
+    h += '<table class="logtable"><thead><tr>' + cols.map(function (c) { return '<th>' + c + '</th>'; }).join('') + '</tr></thead><tbody>';
     rows.forEach(function (r) {
+      var vals = [r.date, r.day, r.status, r.done, r.mins, r.notCount, r.deepDone, r.deepBy, r.genDone, r.restock];
       h += '<tr class="' + (r.blank ? 'blank' : '') + '">'
-        + '<td>' + esc(r.date) + '</td><td>' + esc(r.day) + '</td><td>' + esc(r.status) + '</td>'
-        + '<td>' + esc(r.done) + '</td><td>' + esc(r.mins) + '</td><td>' + esc(r.notCount) + '</td>'
-        + '<td>' + esc(r.deepDone) + '</td><td>' + esc(r.deepBy) + '</td><td>' + esc(r.genDone) + '</td><td>' + esc(r.restock) + '</td><td>' + viewLink(r.date) + '</td></tr>';
+        + vals.map(function (v, i) { return '<td data-label="' + esc(cols[i]) + '">' + esc(v) + '</td>'; }).join('')
+        + '<td data-label="View">' + viewLink(r.date) + '</td></tr>';
     });
     h += '</tbody></table>';
     return h;
