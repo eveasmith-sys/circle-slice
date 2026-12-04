@@ -77,14 +77,6 @@
   .tiny { font-size: .8rem; color: var(--muted); }
   .note { font-size: .85rem; color: var(--muted); margin-top: 18px; line-height: 1.5; }
   table { width: 100%; border-collapse: collapse; font-size: .85rem; margin-top: 12px; }
-  @media (max-width: 600px) {
-    table.logtable thead { display: none; }
-    table.logtable, table.logtable tbody, table.logtable tr, table.logtable td { display: block; width: 100%; box-sizing: border-box; }
-    table.logtable tr { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 0 0 12px; }
-    table.logtable td { border: none; padding: 4px 0; display: flex; justify-content: space-between; gap: 12px; font-size: .95rem; text-align: right; }
-    table.logtable td::before { content: attr(data-label); color: var(--muted); text-align: left; }
-    table.logtable td:first-child { font-size: 1.05rem; font-weight: bold; }
-  }
   th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { color: var(--accent); }
   tr.blank td { color: var(--muted); }
@@ -838,20 +830,18 @@
   }
 
   function logsHtml() {
-    var rows = dateRange().map(rowFor);
-    var h = '<div class="sub">One row per day, from the first saved shift to today. "Blank" means no log was saved for that day.</div>';
+    var dates = dateRange().reverse();
+    var h = '<div class="sub">Newest first. Tap View to open a saved day.</div>';
     h += '<div class="actions no-print">'
       + '<button data-action="csv" class="primary">Download CSV</button>'
       + '<a class="linkbtn" href="' + esc(LOG_SHEET_VIEW_URL) + '" target="_blank" rel="noopener">Open live log sheet (view only)</a>'
       + '<button data-action="pdf">Download PDF</button></div>';
-    h += '<div class="tiny no-print" style="margin-top:8px">The live log sheet is view only and updates when a day is saved. The CSV opens in Google Sheets with File, Import, Upload, and includes the full list of unticked tasks.</div>';
-    var cols = ["Date", "Day", "Status", "Tasks done", "Minutes done", "Not ticked", "Deep clean", "Deep clean by", "General", "Restock needed", "View"];
-    h += '<table class="logtable"><thead><tr>' + cols.map(function (c) { return '<th>' + c + '</th>'; }).join('') + '</tr></thead><tbody>';
-    rows.forEach(function (r) {
-      var vals = [r.date, r.day, r.status, r.done, r.mins, r.notCount, r.deepDone, r.deepBy, r.genDone, r.restock];
-      h += '<tr class="' + (r.blank ? 'blank' : '') + '">'
-        + vals.map(function (v, i) { return '<td data-label="' + esc(cols[i]) + '">' + esc(v) + '</td>'; }).join('')
-        + '<td data-label="View">' + viewLink(r.date) + '</td></tr>';
+    h += '<table class="logtable"><thead><tr><th>Date</th><th>Closed by</th><th></th></tr></thead><tbody>';
+    dates.forEach(function (date) {
+      var l = logs[date];
+      var who = l ? ((l.closers || []).filter(Boolean).join(" and ") || "Not chosen") : (date === D ? "Not saved yet" : "No log");
+      var label = parseYmd(date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+      h += '<tr class="' + (l ? '' : 'blank') + '"><td>' + esc(label) + '</td><td>' + esc(who) + '</td><td>' + viewLink(date) + '</td></tr>';
     });
     h += '</tbody></table>';
     return h;
