@@ -36,6 +36,8 @@
   button:disabled { opacity: .4; cursor: default; }
   button.danger { border-color: var(--warn); color: var(--warn); }
   .stockgroup { font-size: .85rem; color: var(--muted); margin: 12px 0 4px; }
+  .editbar { margin: 8px 0; }
+  .editbar a { display: inline-block; padding: 8px 12px; border: 1.5px solid var(--ink); border-radius: 6px; color: var(--ink); text-decoration: none; font-size: .95rem; }
   .statusbtns .step { width: 46px; min-width: 46px; font-size: 1.3rem; }
   .statusbtns .val { min-width: 34px; align-self: center; text-align: center; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
   .stockrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 8px; border-bottom: 1px solid var(--line); }
@@ -206,6 +208,9 @@
 
   // Link to the Google Sheet web app (see setup steps). Leave empty to skip sheet updates.
   var SHEET_URL = "";
+
+  // Link to the Google Sheet with the task and stock lists. Leave empty to hide the Edit lists button.
+  var EDIT_SHEET_URL = "";
 
   // Names for choosing who did a deep clean.
   var NAMES = ["Jaylalitha", "Tianna", "Ratna", "Ashton", "Tim", "Theadora", "Abdullahi", "Oliver", "Dounia", "Josh", "Melissa", "Eve", "Stephy", "Amy"];
@@ -747,6 +752,7 @@
     h += '<div class="sub">Tap a task to tick it. Times are estimates, so check them on a real shift.</div>';
     h += '<div class="notice">Breaks: two 30-minute breaks, anytime from 18:30 to 21:30.</div>';
 
+    if (EDIT_SHEET_URL) { h += '<div class="editbar"><a href="' + esc(EDIT_SHEET_URL) + '" target="_blank" rel="noopener">Edit lists (opens the sheet)</a></div>'; }
     h += tabsHtml();
     if (currentTab === 'stock') { h += stockHtml(t); } else if (currentTab === 'downstairs') { h += stockHtml(t, true); } else {
     h += closerHtml(t);
