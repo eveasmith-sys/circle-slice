@@ -79,8 +79,8 @@
   table { width: 100%; border-collapse: collapse; font-size: .85rem; margin-top: 12px; }
   @media (max-width: 600px) {
     table.logtable thead { display: none; }
-    table.logtable, table.logtable tbody, table.logtable tr, table.logtable td { display: block; width: 100%; }
-    table.logtable tr { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
+    table.logtable, table.logtable tbody, table.logtable tr, table.logtable td { display: block; width: 100%; box-sizing: border-box; }
+    table.logtable tr { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 0 0 12px; }
     table.logtable td { border: none; padding: 4px 0; display: flex; justify-content: space-between; gap: 12px; font-size: .95rem; text-align: right; }
     table.logtable td::before { content: attr(data-label); color: var(--muted); text-align: left; }
     table.logtable td:first-child { font-size: 1.05rem; font-weight: bold; }
@@ -220,6 +220,9 @@
 
   // Link to the Google Sheet with the task and stock lists. Leave empty to hide the Edit lists button.
   var EDIT_SHEET_URL = "";
+
+  // The live log database, opened view only from the Logs page.
+  var LOG_SHEET_VIEW_URL = "https://docs.google.com/spreadsheets/d/104IdaIwpg6PBcH26EtdLqz-TRmUG9WNkbr5GCoEDeY4/htmlview";
 
   // Names for choosing who did a deep clean.
   var NAMES = ["Jaylalitha", "Tianna", "Ratna", "Ashton", "Tim", "Theadora", "Abdullahi", "Oliver", "Dounia", "Josh", "Melissa", "Eve", "Stephy", "Amy"];
@@ -839,10 +842,9 @@
     var h = '<div class="sub">One row per day, from the first saved shift to today. "Blank" means no log was saved for that day.</div>';
     h += '<div class="actions no-print">'
       + '<button data-action="csv" class="primary">Download CSV</button>'
-      + '<button data-action="copy">Copy for Google Sheets</button>'
-      + (EDIT_SHEET_URL ? '<a class="linkbtn" href="' + esc(EDIT_SHEET_URL.replace(/\/edit.*$/, '/htmlview')) + '" target="_blank" rel="noopener">View logs sheet (read only)</a>' : '')
+      + '<a class="linkbtn" href="' + esc(LOG_SHEET_VIEW_URL) + '" target="_blank" rel="noopener">Open live log sheet (view only)</a>'
       + '<button data-action="pdf">Download PDF</button></div>';
-    h += '<div class="tiny no-print" style="margin-top:8px">The CSV opens in Google Sheets with File, Import, Upload. The copy button pastes straight into a sheet. The full list of unticked tasks is in the export.</div>';
+    h += '<div class="tiny no-print" style="margin-top:8px">The live log sheet is view only and updates when a day is saved. The CSV opens in Google Sheets with File, Import, Upload, and includes the full list of unticked tasks.</div>';
     var cols = ["Date", "Day", "Status", "Tasks done", "Minutes done", "Not ticked", "Deep clean", "Deep clean by", "General", "Restock needed", "View"];
     h += '<table class="logtable"><thead><tr>' + cols.map(function (c) { return '<th>' + c + '</th>'; }).join('') + '</tr></thead><tbody>';
     rows.forEach(function (r) {
