@@ -80,6 +80,17 @@
   th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { color: var(--accent); }
   tr.blank td { color: var(--muted); }
+  .edrow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .edrow .wide { grid-column: 1 / -1; }
+  .edrow label { display: flex; flex-direction: column; gap: 3px; font-size: .8rem; color: var(--muted); min-width: 0; }
+  .edrow input, .edrow select { font: inherit; font-size: 1rem; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); width: 100%; box-sizing: border-box; min-width: 0; }
+  .edhead { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; }
+  .edbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; align-items: center; }
+  .edbtn { min-height: 40px; padding: 0 12px; border: 1.5px solid var(--ink); background: var(--bg); color: var(--ink); border-radius: 6px; font: inherit; font-size: .95rem; cursor: pointer; }
+  .edbtn.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+  .edbtn.armed { background: #c0392b; border-color: #c0392b; color: #fff; }
+  .edbtn:disabled { opacity: .5; }
+  .edpin { font: inherit; font-size: 1rem; padding: 8px; width: 120px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
   @media print {
     nav, .actions, .savebar, .notice, .sub, .no-print { display: none !important; }
     body { color: #000; background: #fff; }
@@ -95,6 +106,7 @@
   <nav>
     <a href="#today" id="navToday">Today</a>
     <a href="#logs" id="navLogs">Logs</a>
+    <a href="#edit" id="navEdit">Edit lists</a>
   </nav>
 
   <div id="view"></div>
@@ -850,11 +862,152 @@
   // ---------- render and events ----------
   var view = document.getElementById("view");
 
+  // ---------- edit lists (manager PIN; saves into the Google Sheet tabs) ----------
+  var EDIT_SHEETS = {
+    tasks: { name: "Tasks", prefix: "T", fields: ["Section", "Day", "Time", "Task", "Minutes", "Active"], wide: ["Section", "Task"] },
+    stock: { name: "Stock", prefix: "S", fields: ["Group", "Item", "Type", "Target (full)", "Restock below", "Unit", "Half says", "Empty says", "Active"], wide: ["Group", "Item", "Half says", "Empty says"] }
+  };
+  var editState = { unlocked: false, pin: "", loaded: false, loading: false, tried: false, tasks: [], stock: [], msg: "", loadError: "", busy: false, armed: "" };
+
+  function escv(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+  function cleanRows(list, fields) {
+    return (list || []).map(function (r) {
+      var o = { ID: r.ID == null ? "" : String(r.ID) };
+      fields.forEach(function (f) { o[f] = r[f] == null ? "" : String(r[f]); });
+      var a = o.Active.trim().toUpperCase();
+      o.Active = (a === "N" || a === "NO" || a === "FALSE") ? "N" : "Y";
+      return o;
+    });
+  }
+
+  function nextId(list, prefix) {
+    var max = 0;
+    list.forEach(function (r) { var n = parseInt(String(r.ID || "").replace(/\D/g, ""), 10); if (n > max) max = n; });
+    return prefix + pad(max + 1);
+  }
+
+  function loadEdit() {
+    var s = editState;
+    if (s.loading) return;
+    s.loading = true; s.tried = true; s.loadError = "";
+    if (!SHEET_URL) { s.loading = false; s.loadError = "The sheet link is not set (SHEET_URL)."; render(); return; }
+    render();
+    fetch(SHEET_URL + "?action=lists")
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        s.tasks = cleanRows(j.tasks, EDIT_SHEETS.tasks.fields);
+        s.stock = cleanRows(j.stock, EDIT_SHEETS.stock.fields);
+        s.loaded = true;
+      })
+      .catch(function () { s.loadError = "Could not load the lists from the sheet. Tap Reload to try again."; })
+      .then(function () { s.loading = false; render(); });
+  }
+
+  function saveEdit(key) {
+    var s = editState, cfg = EDIT_SHEETS[key], list = s[key];
+    var nameField = key === "tasks" ? "Task" : "Item";
+    for (var i = 0; i < list.length; i++) {
+      if (!String(list[i][nameField]).trim()) {
+        s.msg = cfg.name + ": row " + (i + 1) + " needs a " + (key === "tasks" ? "task name" : "item name") + ".";
+        render(); return;
+      }
+    }
+    var rows = list.map(function (r) {
+      var o = { ID: r.ID };
+      cfg.fields.forEach(function (f) { o[f] = r[f]; });
+      return o;
+    });
+    s.busy = true; s.msg = "Saving " + cfg.name + "..."; s.armed = ""; render();
+    fetch(SHEET_URL, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ action: "saveList", pin: s.pin, sheet: cfg.name, rows: rows }) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j || !j.ok) { throw new Error((j && j.error) || "not saved"); }
+        s.busy = false; s.msg = cfg.name + " saved to the sheet.";
+        s.loaded = false; loadEdit();
+      })
+      .catch(function (err) {
+        s.busy = false;
+        if (/pin/i.test(err.message)) { s.unlocked = false; s.pin = ""; s.msg = "PIN not accepted."; }
+        else { s.msg = "Not saved (" + err.message + "). Check your connection and try again."; }
+        render();
+      });
+  }
+
+  function addEditRow(key) {
+    var s = editState, cfg = EDIT_SHEETS[key], list = s[key], last = list[list.length - 1] || {};
+    var row = { ID: nextId(list, cfg.prefix) };
+    cfg.fields.forEach(function (f) { row[f] = ""; });
+    row.Active = "Y";
+    if (key === "tasks") { row.Section = last.Section || ""; } else { row.Group = last.Group || ""; }
+    list.push(row); s.msg = ""; s.armed = ""; render();
+  }
+
+  function removeEditRow(key, i) {
+    var s = editState, arm = key + ":" + i;
+    if (s.armed !== arm) { s.armed = arm; render(); return; }
+    s[key].splice(i, 1); s.armed = ""; s.msg = ""; render();
+  }
+
+  function editField(key, i, f, val) {
+    var attrs = ' data-edit="' + key + '" data-i="' + i + '" data-f="' + escv(f) + '"';
+    if (f === "Active") {
+      return '<select' + attrs + '><option value="Y"' + (val !== "N" ? ' selected' : '') + '>Yes</option><option value="N"' + (val === "N" ? ' selected' : '') + '>No</option></select>';
+    }
+    return '<input type="text"' + (f === "Minutes" ? ' inputmode="decimal"' : '') + attrs + ' value="' + escv(val) + '">';
+  }
+
+  function editRows(key) {
+    var cfg = EDIT_SHEETS[key], list = editState[key], h = "", prev = null;
+    list.forEach(function (row, i) {
+      var group = key === "tasks" ? row.Section : row.Group;
+      if (group !== prev) { h += '<h2>' + escv(group || "No section") + '</h2>'; prev = group; }
+      var armed = editState.armed === key + ":" + i;
+      h += '<div class="edrow"><div class="edhead"><span class="tiny">' + escv(row.ID) + '</span>' +
+        '<button class="edbtn' + (armed ? ' armed' : '') + '" data-action="edit-del" data-edit="' + key + '" data-i="' + i + '">' + (armed ? 'Tap again to remove' : 'Remove') + '</button></div>';
+      cfg.fields.forEach(function (f) {
+        h += '<label class="' + (cfg.wide.indexOf(f) >= 0 ? 'wide' : '') + '">' + escv(f) + editField(key, i, f, row[f]) + '</label>';
+      });
+      h += '</div>';
+    });
+    return h;
+  }
+
+  function editHtml() {
+    var s = editState, h = '<h2>Edit lists</h2>';
+    if (!s.unlocked) {
+      h += '<p class="note">Enter the manager PIN to edit the task and stock lists. Changes save into the Google Sheet.</p>';
+      h += '<div class="edbar"><input id="editPinIn" class="edpin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN"> <button class="edbtn primary" data-action="edit-unlock">Unlock</button></div>';
+      if (s.msg) { h += '<p class="note">' + escv(s.msg) + '</p>'; }
+      return h;
+    }
+    var dis = s.busy ? ' disabled' : '';
+    h += '<p class="note">The checklist and stock check still use the built-in lists until the site reads the sheet.</p>';
+    if (s.loading) { h += '<p class="note">Loading lists...</p>'; }
+    if (s.loadError) { h += '<p class="note">' + escv(s.loadError) + '</p>'; }
+    h += '<div class="edbar"><button class="edbtn" data-action="edit-reload"' + dis + '>Reload from sheet</button></div>';
+    h += '<h2>Tasks</h2>' + editRows("tasks");
+    h += '<div class="edbar"><button class="edbtn" data-action="edit-add" data-edit="tasks"' + dis + '>+ Add task</button>' +
+      '<button class="edbtn primary" data-action="edit-save" data-edit="tasks"' + dis + '>Save tasks</button></div>';
+    h += '<h2>Stock</h2>' + editRows("stock");
+    h += '<div class="edbar"><button class="edbtn" data-action="edit-add" data-edit="stock"' + dis + '>+ Add stock item</button>' +
+      '<button class="edbtn primary" data-action="edit-save" data-edit="stock"' + dis + '>Save stock</button></div>';
+    if (s.msg) { h += '<p class="note">' + escv(s.msg) + '</p>'; }
+    return h;
+  }
+
   function render() {
     D = shiftDate();
     var onLogs = location.hash === "#logs";
-    document.getElementById("navToday").className = onLogs ? "" : "on";
+    var onEdit = location.hash === "#edit";
+    document.getElementById("navToday").className = (onLogs || onEdit) ? "" : "on";
     document.getElementById("navLogs").className = onLogs ? "on" : "";
+    document.getElementById("navEdit").className = onEdit ? "on" : "";
+    if (onEdit) {
+      view.innerHTML = editHtml();
+      if (!editState.tried) { loadEdit(); }
+      return;
+    }
     var dayMatch = location.hash.match(/^#day\/(\d{4}-\d{2}-\d{2})$/);
     view.innerHTML = dayMatch ? dayHtml(dayMatch[1]) : (onLogs ? logsHtml() : todayHtml());
   }
@@ -909,11 +1062,27 @@
     else if (action === "csv") { downloadCsv(); }
     else if (action === "copy") { copyForSheets(b); }
     else if (action === "pdf") { downloadPdf(b); }
+    else if (action === "edit-unlock") {
+      var pinEl = document.getElementById("editPinIn");
+      var typedPin = pinEl ? pinEl.value.trim() : "";
+      if (!typedPin) { editState.msg = "Enter the PIN."; render(); return; }
+      editState.pin = typedPin; editState.unlocked = true; editState.msg = ""; render();
+    }
+    else if (action === "edit-reload") { loadEdit(); }
+    else if (action === "edit-save") { saveEdit(b.getAttribute("data-edit")); }
+    else if (action === "edit-add") { addEditRow(b.getAttribute("data-edit")); }
+    else if (action === "edit-del") { removeEditRow(b.getAttribute("data-edit"), parseInt(b.getAttribute("data-i"), 10)); }
   });
 
   view.addEventListener("change", function (e) {
     var el = e.target;
     if (!el || !el.matches) return;
+    if (el.matches("[data-edit]")) {
+      var editRow = editState[el.getAttribute("data-edit")];
+      var editIdx = editRow ? editRow[parseInt(el.getAttribute("data-i"), 10)] : null;
+      if (editIdx) { editIdx[el.getAttribute("data-f")] = el.value; }
+      return;
+    }
     if (el.matches("textarea[data-handover]")) { setWork("handover", el.value); return; }
     if (el.matches("select[data-me]")) { store(K_ME, el.value); render(); return; }
     if (el.matches("select[data-closer]")) {
