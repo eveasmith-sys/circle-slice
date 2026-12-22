@@ -222,10 +222,12 @@
       { name: "Large dessert boxes", ok: "Full", restock: { Half: "bring up 1 pack", Empty: "bring up 2 packs" } },
       { name: "Small dessert boxes", ok: "Full", restock: { Half: "bring up 1 row", Empty: "bring up rows" } }
     ]},
-    { title: "Pizza trays (spare under oven)", items: [["Spare pizza trays under oven", null]] },
+    { title: "Pizza trays (spare under oven)", unit: "stacks", items: [["Spare pizza trays under oven", 1]] },
     { title: "Cups (2 stacks of each)", unit: "stacks", items: [["Espresso cup", 2], ["Flat white cup", 2], ["Cappuccino cup", 2], ["Latte cup", 2]] },
     { title: "Lids (at least 1 of each, 2 salad lids)", items: [["Espresso lid", 1], ["Medium lid", 1], ["Large lid", 1], ["Salad lids", 2]] },
-    { title: "Salad boxes", items: [["Large salad box", 4], ["Small salad box", 4]] },
+    { title: "Salad boxes (stack of 3)", items: [["Large salad box", 3], ["Small salad box", 3]] },
+    { title: "Cupboard powders (1 of each)", items: [["Chai powder box", 1], ["Hot chocolate powder", 1]] },
+    { title: "Milk to bring up (enter how many)", bringUp: true, items: [["Oat milk", null], ["Coconut milk", null], ["Soy milk", null]] },
     { title: "Tissues and spare bags", items: [["Spare bags upstairs", 1], ["Tissues", 12]] },
     { title: "Glass bottles to bring upstairs (enter how many)", bringUp: true, items: [
       ["Sparkling water (glass)", null], ["Still water (glass)", null],
